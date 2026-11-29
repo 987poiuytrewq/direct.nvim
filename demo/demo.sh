@@ -62,7 +62,7 @@ fi
 # The plugins most Neovim setups have, so the demo looks familiar. They are
 # downloaded once, at pinned versions, into PLUGIN_DIR (ignored by Git).
 PLUGINS=(
-  "catppuccin https://github.com/catppuccin/nvim v2.0.0"
+  "tokyonight.nvim https://github.com/folke/tokyonight.nvim v4.14.1"
   "nvim-web-devicons https://github.com/nvim-tree/nvim-web-devicons v0.100"
   "lualine.nvim https://github.com/nvim-lualine/lualine.nvim 221ce6b2d999187044529f49da6554a92f740a96"
   "bufferline.nvim https://github.com/akinsho/bufferline.nvim v4.9.1"
@@ -95,6 +95,9 @@ create_fixture() {
   printf '# my-plugin\n\nA small Neovim plugin.\n' > "$root/README.md"
   printf '*my-plugin.txt*\n' > "$root/doc/my-plugin.txt"
   printf "require('my-plugin').setup()\n" > "$root/examples/minimal/init.lua"
+  # A second entry keeps examples/ from collapsing into examples/minimal/, so
+  # the copy scene can paste minimal/ next to itself.
+  printf '# Examples\n' > "$root/examples/README.md"
   printf 'return {}\n' > "$root/lua/my-plugin/init.lua"
   printf 'return { enabled = true }\n' > "$root/lua/my-plugin/config.lua"
   printf 'return {}\n' > "$root/lua/my-plugin/utils.lua"

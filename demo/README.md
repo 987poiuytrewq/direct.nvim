@@ -42,7 +42,7 @@ Searches type only enough of a name to match one line.
   Neovim over its `--listen` socket, so they don't show up as keystrokes.
   `--check` plays the same script in a plain terminal instead of asciinema's.
 - `init.lua` is the demo's Neovim config. It uses kickstart.nvim's options and
-  the plugins most setups have: catppuccin (mocha), lualine, bufferline and
+  the plugins most setups have: tokyonight (night), lualine, bufferline and
   nvim-web-devicons, and keeps messages to one line so they never stop the
   tour at a "Press ENTER" prompt.
 - `demo.sh` creates the project, downloads the plugins, runs the tour, and
@@ -58,7 +58,8 @@ make demo-check    # play the tour without recording, and check the result
 ```
 
 `make demo-gif` uses [agg](https://github.com/asciinema/agg). Set `DEMO_FONT`
-to a Nerd Font you have installed (default: `JetBrainsMono Nerd Font`), and
+to a Nerd Font you have installed (default: `CommitMono Nerd Font`),
+`DEMO_FONT_SIZE` to change the text size in pixels (default: 30), and
 `DEMO_GIF` to write the GIF somewhere else.
 
 `demo.sh` can also be run directly:

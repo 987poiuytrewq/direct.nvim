@@ -60,6 +60,20 @@ proc wait_for_file {path should_exist} {
   exit 1
 }
 
+# Wait until the current buffer is the listing for `dir`, relative to the
+# project. Screen text can't always tell, since a row in the parent listing
+# may already show the names the opened listing will show.
+proc wait_for_buffer {dir} {
+  global nvim socket
+  for {set attempt 0} {$attempt < 200} {incr attempt} {
+    set name [exec $nvim --server $socket --remote-expr {fnamemodify(bufname(), ':p:.')} </dev/null 2>@1]
+    if {[string trimright [string trim $name] "/"] eq $dir} { return }
+    after 100
+  }
+  puts stderr "demo: timed out waiting for the $dir listing"
+  exit 1
+}
+
 proc wait_for_listing_write {} {
   global nvim socket
   for {set attempt 0} {$attempt < 200} {incr attempt} {
@@ -207,8 +221,10 @@ after 700
 key "zM" 800
 
 # 4. Open a file and a folder, going back up with - each time. ("/re" would
-# also match .gitignore, so search for "rea".)
-caption "Open files and folders, and go back with -" "/rea  Enter  -  /docs  Enter  -"
+# also match .gitignore, so search for "rea". The folder is tests/, not a
+# collapsed chain such as docs/guide/: Enter opens a chain's last folder, so
+# - would only go back up one level.)
+caption "Open files and folders, and go back with -" "/rea  Enter  -  /tes  Enter  -"
 after 400
 find_row "rea"
 key "\r"
@@ -217,9 +233,9 @@ after 900
 key "-"
 wait_for {LICENSE}
 after 400
-find_row "docs"
+find_row "tes"
 key "\r"
-wait_for {guide/}
+wait_for_buffer tests
 after 900
 key "-"
 wait_for {LICENSE}

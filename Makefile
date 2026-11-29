@@ -1,7 +1,13 @@
 NVIM ?= nvim
 PYTHON ?= python3
 COVERAGE_PLATFORM ?= local
-DEMO_FONT ?= JetBrainsMono Nerd Font
+DEMO_FONT ?= CommitMono Nerd Font
+# The README shows the GIF at exactly half its pixel size, so it stays sharp
+# on Retina screens. With DEMO_FONT, 30px makes a 1368x1176 GIF: both even, so
+# the README's width="684" maps each GIF pixel to exactly 2x2 screen pixels.
+# Changing the font or size changes the GIF's size: update that width to half
+# the new width, and keep both dimensions even.
+DEMO_FONT_SIZE ?= 30
 DEMO_GIF ?= demo/tour.gif
 DIRECT_LISTING_SAMPLES ?= 3
 DIRECT_LISTING_BUDGET_MS ?= 300
@@ -108,7 +114,7 @@ demo-record: check-nvim
 demo-gif:
 	@test -s demo/casts/tour.cast || { echo 'Run make demo-record before make demo-gif' >&2; exit 1; }
 	@command -v agg >/dev/null 2>&1 || { echo 'agg is required to convert the recording (install it and ensure it is on PATH)' >&2; exit 1; }
-	agg --font-family '$(DEMO_FONT)' demo/casts/tour.cast '$(DEMO_GIF)'
+	agg --font-family '$(DEMO_FONT)' --font-size $(DEMO_FONT_SIZE) demo/casts/tour.cast '$(DEMO_GIF)'
 
 # Play the tour without recording it, and check its result.
 demo-check: check-nvim

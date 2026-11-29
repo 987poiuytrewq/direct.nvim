@@ -46,8 +46,6 @@ local function define_highlight_defaults()
   end
 end
 
-function M.git_status_highlight(status) return change_highlights[status] end
-
 local function status_chunks(status, symbols, conflicted)
   local function slot(key, highlight)
     local symbol = symbols[key]

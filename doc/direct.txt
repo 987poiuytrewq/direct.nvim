@@ -563,9 +563,9 @@ changes, both types are shown. Untracked files show the added glyph and a
 blank slot. Directories combine the status of their contents, separately for
 the index and the worktree.
 
-Names and folder icons are coloured to match the first (leftmost) symbol: the
-index status when there is one, otherwise the worktree status. Visible file
-icons use |DirectFileIcon| and hidden file icons use |DirectHiddenFileIcon|.
+Names are coloured to match the first (leftmost) symbol: the index status when
+there is one, otherwise the worktree status. Git status does not colour icons:
+files and folders keep their usual icon groups.
 See |direct.nvim-highlights| for the groups.
 
 Change the glyphs with |direct-git.symbols|, or hide the status component with
@@ -1032,9 +1032,8 @@ git.ignore_timeout_ms    positive integer (default: `200`)
 
                                                      *direct-git.show_symbols*
 git.show_symbols        boolean (default: `true`)
-    Show the right-aligned status symbols. When `false`, names and folder icons
-    are still coloured and the Git views still work. File-icon groups are not
-    overridden by Git status.
+    Show the right-aligned status symbols. When `false`, names are still
+    coloured and the Git views still work.
 
                                                      *direct-git.show_deleted*
 git.show_deleted        boolean (default: `true`)
@@ -1086,7 +1085,7 @@ File names get no highlighting based on their name or type. With
 |direct-show_filetype_icons|, mini.icons and custom providers may supply a
 highlight group for file icons; |direct-color_file_icons| controls whether that
 provider colour is used. nvim-web-devicons uses Direct's normal file-icon
-groups. Changed names and folder icons are coloured by Git status
+groups. Changed names are coloured by Git status
 (|direct.nvim-git-status|).
 
 Listings use their own syntax file, which loads even when Neovim's global

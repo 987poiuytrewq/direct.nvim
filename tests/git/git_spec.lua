@@ -842,8 +842,8 @@ H.describe('Git status display', function()
     )
     H.assert_eq(
       icons[rows['nested/']][4].virt_text,
-      { { '\u{f07b} ', 'DirectGitModified' } },
-      'directory icon color follows its first aggregated status symbol'
+      { { '\u{f07b} ', 'DirectFolderIcon' } },
+      'directory icons keep DirectFolderIcon despite Git status'
     )
     H.assert_eq(
       status_text(statuses[rows['mixed-deletions/']]),
@@ -920,7 +920,7 @@ H.describe('Git status display', function()
     local icons = mark_by_row(0, 'direct-listing-icons')
     H.assert_eq(
       icons[row_for('removed/') - 1][4].virt_text,
-      { { '\u{f114} ', 'DirectGitDeleted' } },
+      { { '\u{f114} ', 'DirectFolderIcon' } },
       'collapsed deleted directories use the outlined folder glyph'
     )
     H.assert_eq(
@@ -963,8 +963,8 @@ H.describe('Git status display', function()
     icons = mark_by_row(0, 'direct-listing-icons')
     H.assert_eq(
       icons[1][4].virt_text,
-      { { '\u{f115} ', 'DirectGitDeleted' } },
-      'expanded deleted directories use the outlined open-folder glyph and worktree color'
+      { { '\u{f115} ', 'DirectFolderIcon' } },
+      'expanded deleted directories use the outlined open-folder glyph'
     )
     H.assert_eq(
       lines,

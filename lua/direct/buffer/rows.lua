@@ -12,8 +12,6 @@ end
 
 local fs = require('direct.fs')
 local listing = require('direct.buffer.listing')
-local git = require('direct.git')
-local highlight = require('direct.highlight')
 local paths = require('direct.paths')
 
 local function path_identity(path) return fs.path_identity(path, fs.stat(path)) end
@@ -85,7 +83,6 @@ local function refresh_icons(bufnr, state, row_ids)
   local show_folders = options.show_folder_icons == true
   local show_files = options.show_file_icons == true
   local icon_provider = require('direct.buffer.icon_provider')
-  local git_snapshot = state.git_status
   local line_count = vim.api.nvim_buf_line_count(bufnr)
   state.icon_line_count = line_count
   state.decorations_dirty = nil
@@ -131,14 +128,9 @@ local function refresh_icons(bufnr, state, row_ids)
           end
         end
       end
+      -- Git status colors names only; icons keep their own groups.
       if enabled then
         glyph, group = base_glyph, base_group
-        if options.git.enabled and git_snapshot then
-          local status = git.first_status_for(git_snapshot, rec.path)
-          -- File icons always use DirectFileIcon; Git status colors their names
-          -- but only overrides folder icon groups.
-          if is_folder then group = highlight.git_status_highlight(status) or group end
-        end
       end
       vim.api.nvim_buf_set_extmark(bufnr, icon_namespace, row, (rec.depth or 0) * options.indent_size, {
         virt_text = { { glyph .. (enabled and ' ' or ''), group } },

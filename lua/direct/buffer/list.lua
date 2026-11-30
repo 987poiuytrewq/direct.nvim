@@ -457,6 +457,10 @@ function M.list_buffer(self, options)
     git_diff_snapshot = git_diff_snapshot,
     collapse_single_entry_directories = collapse_enabled,
     git_status = git_snapshot,
+    -- While a fresh status query is pending, keep painting the last resolved
+    -- snapshot so re-listing does not blank Git colours until Git answers.
+    git_status_previous = git_snapshot == nil and old_state and (old_state.git_status or old_state.git_status_previous)
+      or nil,
     git_status_pending = git_options.enabled and not options.git_status_resolved,
     git_expand_all = old_state and old_state.git_expand_all == true or false,
   }

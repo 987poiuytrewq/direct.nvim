@@ -30,7 +30,12 @@ M.entry_path = listing.entry_path
 M.ignore_set = listing.ignore_set
 M.read = listing.read
 
-local function ensure_git_snapshot(state) return state.git_status end
+-- Decorations prefer the current snapshot and fall back to the previous one
+-- while a refresh is pending, so colours do not flash off and back on.
+local function display_git_snapshot(state)
+  if state.git_status == nil then return state.git_status_previous end
+  return state.git_status
+end
 
 local refresh_highlights
 
@@ -48,6 +53,7 @@ local function start_git_status(bufnr, state, timeout_ms)
     state.git_status_cancel = nil
     state.git_status_pending = false
     state.git_status = snapshot or false
+    state.git_status_previous = nil
 
     if err then
       local key = paths.canonical(state.root)
@@ -89,7 +95,7 @@ end
 
 refresh_highlights = function(bufnr, state, row_ids)
   local options = require('direct.config').options
-  local snapshot = ensure_git_snapshot(state)
+  local snapshot = display_git_snapshot(state)
   local display_rows = {}
   row_ids = row_ids or row_ids_by_row(bufnr)
   for row = 0, vim.api.nvim_buf_line_count(bufnr) - 1 do
@@ -120,10 +126,12 @@ function M.refresh_git_status(bufnr, root)
   if not vim.api.nvim_buf_is_loaded(bufnr) or vim.bo[bufnr].filetype ~= constants.FILETYPE then return false end
   local state = states[bufnr]
   if not state or (root and state.root ~= root) then return false end
+  if state.git_status ~= nil then state.git_status_previous = state.git_status end
   state.git_status = nil
   local options = require('direct.config').options
   if not options.git.enabled then
     state.git_status = false
+    state.git_status_previous = nil
     refresh_highlights(bufnr, state)
     refresh_icons(bufnr, state)
     return true

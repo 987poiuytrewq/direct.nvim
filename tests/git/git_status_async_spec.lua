@@ -85,4 +85,32 @@ H.describe('asynchronous Git status', function()
     H.assert_eq(message_count(H.messages(), 'Git status unavailable'), 1, 'a later timeout does not repeat the warning')
     vim.system = real_system
   end)
+  H.it('keeps the previous Git colours while a refresh is pending', function()
+    pcall(vim.cmd, '%bwipeout!')
+    local sb = H.sandbox()
+    local root = H.mkdir(sb.root, 'repo')
+    init_repo(root)
+    H.mkfile(root, 'tracked.txt', { 'changed' })
+    require('direct.config').setup({ git = { timeout_ms = 2000 } })
+    local git_ns = vim.api.nvim_create_namespace('direct-listing-git-status')
+    local function git_marks() return #vim.api.nvim_buf_get_extmarks(0, git_ns, 0, -1, {}) end
+
+    H.assert_not_nil(require('direct').list(root), 'initial listing succeeds')
+    H.assert_true(vim.wait(2000, function() return git_marks() > 0 end), 'Git status decorates the listing')
+
+    local real_system = vim.system
+    vim.system = function(argv, options, on_exit)
+      if vim.tbl_contains(argv, 'status') then return { kill = function() return true end } end
+      return real_system(argv, options, on_exit)
+    end
+    local ok, err = pcall(function()
+      require('direct').list(root)
+      H.assert_true(git_marks() > 0, 're-listing keeps colours while Git is pending')
+      require('direct.buffer.buffer').refresh_git_status()
+      H.assert_true(git_marks() > 0, 'refreshing keeps colours while Git is pending')
+    end)
+    vim.system = real_system
+    require('direct.buffer.buffer').cancel_git_status()
+    if not ok then error(err, 0) end
+  end)
 end)

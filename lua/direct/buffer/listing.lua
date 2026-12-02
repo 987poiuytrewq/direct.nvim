@@ -235,6 +235,63 @@ local function read_with_snapshot(root, snapshot, read, view_context)
   return visible, nil, names
 end
 
+-- Determine whether a directory has exactly one visible child without building
+-- a sorted listing or retaining the full set of names. The caller only needs
+-- the child itself when the answer is yes; stop once a second visible entry is
+-- found. Filtering must still use the same list-time rules as read_with_snapshot.
+local compile_wildignore
+local wildignore_matches
+local function find_single_visible_child(root, snapshot, git_status, git_diff)
+  local scan, scan_err = vim.uv.fs_scandir(root)
+  if not scan then return nil, nil, scan_err end
+  local patterns, pattern_err = compile_wildignore(snapshot.wildignore or '')
+  if not patterns then return nil, nil, pattern_err end
+  local visible_count, only_child = 0, nil
+  local separator = paths.directory_separator()
+  while true do
+    local name, kind = vim.uv.fs_scandir_next(scan)
+    if name == nil then break end
+    local path = M.entry_path(root, name)
+    if not name:find(separator, 1, true) then
+      local stat
+      if kind == 'link' then
+        stat = fs.stat(path)
+        if stat then kind = stat.type end
+      end
+      local visible = (kind == 'directory' or kind == 'file')
+        and not (snapshot.show_hidden == false and M.is_hidden_entry(name, path, kind, snapshot, snapshot.context))
+      if visible then
+        local entry_stat = stat or fs.stat(path)
+        if not entry_stat then return nil, nil, 'cannot inspect ' .. path end
+        local matches, err = wildignore_matches(name, name, path, entry_stat, patterns)
+        if matches == nil then return nil, nil, err end
+        visible = not matches
+      end
+      if visible and git_status then visible = git.status_for(git_status, path) ~= nil end
+      if visible and git_diff then visible = git.status_for(git_diff, path) ~= nil end
+      if visible then
+        visible_count = visible_count + 1
+        if visible_count > 1 then return false end
+        only_child = kind == 'directory' and (name .. separator) or name
+      end
+    end
+  end
+  return visible_count == 1, only_child
+end
+
+function M.single_visible_child_from_snapshot(root, snapshot, git_status, git_diff)
+  return find_single_visible_child(root, snapshot, git_status, git_diff)
+end
+
+function M.single_visible_child_with_snapshot(root, show_hidden, respect_gitignore, view_context)
+  view_context = view_context or M.new_view_context()
+  local snapshot, filter_err = capture_filter(root, show_hidden, respect_gitignore, view_context)
+  if not snapshot then return nil, nil, nil, filter_err end
+  local collapsible, child, err = M.single_visible_child_from_snapshot(root, snapshot)
+  if collapsible == nil then return nil, nil, nil, err end
+  return collapsible, child, snapshot
+end
+
 local function list_with_snapshot(root, read, show_hidden_override, respect_gitignore_override, view_context)
   view_context = view_context or M.new_view_context()
   local snapshot, filter_err = capture_filter(root, show_hidden_override, respect_gitignore_override, view_context)
@@ -279,7 +336,7 @@ end
 -- Build the same device/inode and normalized-name index used by the directory
 -- listing. The list-time snapshot can contain many ignored entries, so sync
 -- must not compare every visible row against every ignored path.
-local function ignored_identity_index(candidates)
+local function ignored_index_for(candidates)
   if not candidates or #candidates == 0 then return nil end
   local index = { by_path = {}, unknown_by_path = {}, by_inode = {} }
   for _, path in ipairs(candidates) do
@@ -296,7 +353,7 @@ local function ignored_identity_index(candidates)
   return index
 end
 
-local function identity_is_ignored(path, index)
+local function path_is_ignored(path, index)
   if not index then return false end
   local identity = fs.path_identity(path, fs.stat(path))
   if not identity then return false end
@@ -306,9 +363,7 @@ local function identity_is_ignored(path, index)
   return index.by_path[identity.path] == true
 end
 
-local function path_is_ignored(path, ignored_index) return identity_is_ignored(path, ignored_index) end
-
-local function compile_wildignore(wildignore)
+compile_wildignore = function(wildignore)
   local patterns = {}
   for pattern in (wildignore or ''):gmatch('[^,]+') do
     pattern = vim.trim(pattern)
@@ -330,7 +385,7 @@ local function compile_wildignore(wildignore)
   return patterns
 end
 
-local function wildignore_matches(name, relative_name, path, stat, patterns)
+wildignore_matches = function(name, relative_name, path, stat, patterns)
   local is_directory = stat.type == 'directory'
   if stat.type == 'link' then
     local target = fs.stat(path)
@@ -367,7 +422,7 @@ local function apply_snapshot(root, lines, snapshot)
   -- Retain the list-time patterns as well as names seen at list time. Reapply
   -- those patterns to the current directory so matching entries that appeared
   -- after listing cannot be mistaken for user-visible DELETE sources.
-  local ignored = ignored_identity_index(M.ignore_set(root, snapshot.wildignore or ''))
+  local ignored_index = ignored_index_for(M.ignore_set(root, snapshot.wildignore or ''))
   local entry_paths, entries = {}, {}
   for _, line in ipairs(lines) do
     entry_paths[#entry_paths + 1] = M.entry_path(root, line)
@@ -378,14 +433,14 @@ local function apply_snapshot(root, lines, snapshot)
   end
   local current_filtered, filter_err = filtered_paths(root, entry_paths, snapshot, {}, entries, snapshot.context)
   if not current_filtered then return nil, filter_err end
-  local current_index = ignored_identity_index(current_filtered)
+  local current_index = ignored_index_for(current_filtered)
   local visible = {}
   for _, line in ipairs(lines) do
     local identity = paths.strip_directory_marker(line)
     if
       not hidden[identity]
-      and not identity_is_ignored(M.entry_path(root, line), ignored)
-      and not identity_is_ignored(M.entry_path(root, line), current_index)
+      and not path_is_ignored(M.entry_path(root, line), ignored_index)
+      and not path_is_ignored(M.entry_path(root, line), current_index)
     then
       visible[#visible + 1] = line
     end
@@ -487,7 +542,7 @@ local function hidden_descendant(directory, root_snapshot, state)
       local patterns, pattern_err = compile_wildignore(wildignore)
       if not patterns then return nil, pattern_err end
       filter = {
-        ignored = ignored_identity_index(M.ignore_set(snapshot and snapshot.path or path, wildignore)),
+        ignored = ignored_index_for(M.ignore_set(snapshot and snapshot.path or path, wildignore)),
         patterns = patterns,
         show_hidden = snapshot and snapshot.show_hidden ~= false,
         respect_gitignore = snapshot and snapshot.respect_gitignore == true,

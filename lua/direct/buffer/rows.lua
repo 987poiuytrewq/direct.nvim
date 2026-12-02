@@ -105,10 +105,7 @@ local function refresh_icons(bufnr, state, row_ids)
       local hidden = rec.name:sub(1, 1) == '.'
       local base_glyph
       local base_group
-      if enabled and rec.deleted_kind == 'file' then
-        base_glyph = options.icons.deleted_file
-        base_group = hidden and 'DirectHiddenFileIcon' or 'DirectFileIcon'
-      elseif enabled and rec.deleted_kind == 'directory' then
+      if enabled and rec.deleted_kind == 'directory' then
         base_glyph = state.expanded[id] and options.icons.deleted_folder_open or options.icons.deleted_folder
         base_group = hidden and 'DirectHiddenFolderIcon' or 'DirectFolderIcon'
       elseif enabled and is_folder then
@@ -117,9 +114,7 @@ local function refresh_icons(bufnr, state, row_ids)
       elseif enabled then
         base_glyph = options.icons.file
         base_group = hidden and 'DirectHiddenFileIcon' or 'DirectFileIcon'
-        -- Keep the dedicated deleted-file glyph for Git tombstones. Regular
-        -- files may use the selected optional icon provider.
-        if rec.deleted_kind ~= 'file' and options.show_filetype_icons == true then
+        if options.show_filetype_icons == true then
           local file_glyph, file_highlight =
             icon_provider.file_icon(paths.strip_directory_marker(rec.name), options.icons.provider)
           if file_glyph then

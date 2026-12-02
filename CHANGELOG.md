@@ -26,6 +26,8 @@ Notable changes to direct.nvim are documented here. Versions follow
 
 ### Fixed
 
+- Keep folder-icon clicks working when Neovim reports virtual-text cursor
+  columns differently across versions.
 - Keep a grouped rename permutation with the other recorded actions from the
   same sync, so one undo reverses the permutation and its companion operations.
 

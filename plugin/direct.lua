@@ -19,11 +19,7 @@ vim.api.nvim_create_autocmd('ExitPre', {
     while pending.has_saves() do
       local _, wait_err = vim.wait(60000, function() return not pending.has_saves() end, 10)
       if wait_err == -2 then
-        ui.notify(
-          'direct: stopped waiting; quitting while the save continues in the background. '
-            .. 'The journal will recover an interrupted operation on the next start.',
-          vim.log.levels.WARN
-        )
+        ui.notify('direct: stopped waiting; quitting while the save continues in the background. ' .. 'The journal will recover an interrupted operation on the next start.', vim.log.levels.WARN)
         return
       end
     end
@@ -81,122 +77,47 @@ vim.api.nvim_create_user_command(
   function(args) require('direct').list(args.args, { discard = args.bang }) end,
   { nargs = 1, bang = true, complete = 'dir', desc = 'direct: list a directory' }
 )
-
 vim.api.nvim_create_user_command(
   'DirectListBuffer',
   function(args) require('direct').list_buffer({ discard = args.bang }) end,
   { nargs = 0, bang = true, desc = "direct: list the current buffer's directory" }
 )
-
 vim.api.nvim_create_user_command(
   'DirectListCwd',
   function(args) require('direct').list_cwd({ discard = args.bang }) end,
   { nargs = 0, bang = true, desc = 'direct: list the current working directory' }
 )
-
 vim.api.nvim_create_user_command('DirectSync', function()
   local synced, err = require('direct').sync(function() end)
   if synced == nil and err ~= 'another direct operation is pending' then error(err or 'sync refused') end
 end, { nargs = 0, desc = 'direct: sync the listing with the filesystem' })
-
-vim.api.nvim_create_user_command(
-  'DirectPlan',
-  function() require('direct').plan() end,
-  { nargs = 0, desc = 'direct: preview the listing save plan' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectFoldAll',
-  function() require('direct').fold_all() end,
-  { nargs = 0, desc = 'direct: collapse all directories in the listing' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectUnfoldAll',
-  function() require('direct').unfold_all() end,
-  { nargs = 0, desc = 'direct: recursively expand all directories in the listing' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectToggleHidden',
-  function() require('direct').toggle_hidden() end,
-  { nargs = 0, desc = 'direct: toggle hidden entries in this listing' }
-)
-
+vim.api.nvim_create_user_command('DirectPlan', function() require('direct').plan() end, { nargs = 0, desc = 'direct: preview the listing save plan' })
+vim.api.nvim_create_user_command('DirectFoldAll', function() require('direct').fold_all() end, { nargs = 0, desc = 'direct: collapse all directories in the listing' })
+vim.api.nvim_create_user_command('DirectUnfoldAll', function() require('direct').unfold_all() end, { nargs = 0, desc = 'direct: recursively expand all directories in the listing' })
+vim.api.nvim_create_user_command('DirectToggleHidden', function() require('direct').toggle_hidden() end, { nargs = 0, desc = 'direct: toggle hidden entries in this listing' })
 vim.api.nvim_create_user_command(
   'DirectToggleDirectoryCollapse',
   function() require('direct').toggle_collapse_single_entry_directories() end,
   { nargs = 0, desc = 'direct: toggle single-entry directory collapsing' }
 )
-
-vim.api.nvim_create_user_command(
-  'DirectToggleGitStatus',
-  function() require('direct').toggle_git_status() end,
-  { nargs = 0, desc = 'direct: show only entries with Git status' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectToggleGitIgnore',
-  function() require('direct').toggle_gitignore() end,
-  { nargs = 0, desc = 'direct: toggle Git-ignore filtering in this listing' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectGitStatus',
-  function(args) require('direct.git_commands').status(args.fargs) end,
-  {
-    nargs = '*',
-    complete = function(arg_lead, cmdline, cursor_pos)
-      return require('direct.git_commands').complete_status(arg_lead, cmdline, cursor_pos)
-    end,
-    desc = 'direct: show Git status for a directory listing',
-  }
-)
-
+vim.api.nvim_create_user_command('DirectToggleGitStatus', function() require('direct').toggle_git_status() end, { nargs = 0, desc = 'direct: show only entries with Git status' })
+vim.api.nvim_create_user_command('DirectToggleGitIgnore', function() require('direct').toggle_gitignore() end, { nargs = 0, desc = 'direct: toggle Git-ignore filtering in this listing' })
+vim.api.nvim_create_user_command('DirectGitStatus', function(args) require('direct.git_commands').status(args.fargs) end, {
+  nargs = '*',
+  complete = function(arg_lead, cmdline, cursor_pos) return require('direct.git_commands').complete_status(arg_lead, cmdline, cursor_pos) end,
+  desc = 'direct: show Git status for a directory listing',
+})
 vim.api.nvim_create_user_command('DirectGitDiff', function(args) require('direct.git_commands').diff(args.fargs) end, {
   nargs = '*',
-  complete = function(arg_lead, cmdline, cursor_pos)
-    return require('direct.git_commands').complete_diff(arg_lead, cmdline, cursor_pos)
-  end,
+  complete = function(arg_lead, cmdline, cursor_pos) return require('direct.git_commands').complete_diff(arg_lead, cmdline, cursor_pos) end,
   desc = 'direct: toggle a branch-relative Git diff filter',
 })
-
-vim.api.nvim_create_user_command(
-  'DirectNextChange',
-  function() require('direct').next_change() end,
-  { nargs = 0, desc = 'direct: navigate to the next changed entry' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectPreviousChange',
-  function() require('direct').previous_change() end,
-  { nargs = 0, desc = 'direct: navigate to the previous changed entry' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectNextFile',
-  function() require('direct').next_file() end,
-  { nargs = 0, desc = 'direct: navigate to the next file' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectPreviousFile',
-  function() require('direct').previous_file() end,
-  { nargs = 0, desc = 'direct: navigate to the previous file' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectUndo',
-  function() require('direct').undo() end,
-  { nargs = 0, desc = 'direct: undo the last filesystem action' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectRedo',
-  function() require('direct').redo() end,
-  { nargs = 0, desc = 'direct: redo the last undone action' }
-)
-
+vim.api.nvim_create_user_command('DirectNextChange', function() require('direct').next_change() end, { nargs = 0, desc = 'direct: navigate to the next changed entry' })
+vim.api.nvim_create_user_command('DirectPreviousChange', function() require('direct').previous_change() end, { nargs = 0, desc = 'direct: navigate to the previous changed entry' })
+vim.api.nvim_create_user_command('DirectNextFile', function() require('direct').next_file() end, { nargs = 0, desc = 'direct: navigate to the next file' })
+vim.api.nvim_create_user_command('DirectPreviousFile', function() require('direct').previous_file() end, { nargs = 0, desc = 'direct: navigate to the previous file' })
+vim.api.nvim_create_user_command('DirectUndo', function() require('direct').undo() end, { nargs = 0, desc = 'direct: undo the last filesystem action' })
+vim.api.nvim_create_user_command('DirectRedo', function() require('direct').redo() end, { nargs = 0, desc = 'direct: redo the last undone action' })
 vim.api.nvim_create_user_command('DirectHistory', function(args)
   if #args.fargs == 0 then
     require('direct.history.view').show()
@@ -209,18 +130,10 @@ vim.api.nvim_create_user_command('DirectHistory', function(args)
   end
 end, {
   nargs = '*',
-  complete = function(arg_lead, cmdline, cursor_pos)
-    return require('direct.history.history').complete_history(arg_lead, cmdline, cursor_pos)
-  end,
+  complete = function(arg_lead, cmdline, cursor_pos) return require('direct.history.history').complete_history(arg_lead, cmdline, cursor_pos) end,
   desc = 'direct: show or edit filesystem history',
 })
-
-vim.api.nvim_create_user_command(
-  'DirectHistoryReset',
-  function() require('direct').reset_history() end,
-  { nargs = 0, desc = 'direct: back up and reset filesystem history' }
-)
-
+vim.api.nvim_create_user_command('DirectHistoryReset', function() require('direct').reset_history() end, { nargs = 0, desc = 'direct: back up and reset filesystem history' })
 vim.api.nvim_create_user_command('DirectTrash', function(args)
   local api = require('direct')
   local operation = args.fargs[1]
@@ -236,47 +149,15 @@ vim.api.nvim_create_user_command('DirectTrash', function(args)
 end, {
   nargs = '*',
   bang = true,
-  complete = function(arg_lead, cmdline, cursor_pos)
-    return require('direct.trash').complete(arg_lead, cmdline, cursor_pos)
-  end,
+  complete = function(arg_lead, cmdline, cursor_pos) return require('direct.trash').complete(arg_lead, cmdline, cursor_pos) end,
   desc = 'direct: list and manage trashed entries',
 })
-
-vim.api.nvim_create_user_command(
-  'DirectYank',
-  function(args) require('direct').yank(args.line1, args.line2) end,
-  { nargs = 0, range = true, desc = 'direct: yank the ranged entries' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectPaste',
-  function(args) require('direct').paste(args.args) end,
-  { nargs = '?', complete = 'dir', desc = 'direct: paste the register' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectPasteAs',
-  function(args) require('direct').paste_as(args.args) end,
-  { nargs = 1, complete = 'file', desc = 'direct: paste as a given name' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectRun',
-  function(args) require('direct').run(args.args) end,
-  { nargs = '+', desc = 'direct: run a shell command for the current entry' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectGit',
-  function(args) require('direct').git(args.args) end,
-  { nargs = '+', desc = 'direct: run a Git command and refresh status' }
-)
-
-vim.api.nvim_create_user_command(
-  'DirectGitRestore',
-  function() require('direct').restore_git() end,
-  { nargs = 0, desc = 'direct: confirm and restore Git worktree changes' }
-)
+vim.api.nvim_create_user_command('DirectYank', function(args) require('direct').yank(args.line1, args.line2) end, { nargs = 0, range = true, desc = 'direct: yank the ranged entries' })
+vim.api.nvim_create_user_command('DirectPaste', function(args) require('direct').paste(args.args) end, { nargs = '?', complete = 'dir', desc = 'direct: paste the register' })
+vim.api.nvim_create_user_command('DirectPasteAs', function(args) require('direct').paste_as(args.args) end, { nargs = 1, complete = 'file', desc = 'direct: paste as a given name' })
+vim.api.nvim_create_user_command('DirectRun', function(args) require('direct').run(args.args) end, { nargs = '+', desc = 'direct: run a shell command for the current entry' })
+vim.api.nvim_create_user_command('DirectGit', function(args) require('direct').git(args.args) end, { nargs = '+', desc = 'direct: run a Git command and refresh status' })
+vim.api.nvim_create_user_command('DirectGitRestore', function() require('direct').restore_git() end, { nargs = 0, desc = 'direct: confirm and restore Git worktree changes' })
 
 -- Under `nvim --headless -l` `v:vim_did_enter` is 1, so this installs the global
 -- `-` immediately; a real startup defers to a one-shot VimEnter handler (config).

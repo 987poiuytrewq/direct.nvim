@@ -10,6 +10,8 @@ sys.path.insert(0, str(ROOT))
 from scripts.check_coverage import (
     check_baseline_transition,
     evaluate,
+    applicable_report_files,
+    applicable_source_files,
     markdown_table,
     parse_summary,
     tracked_source_files,
@@ -32,14 +34,12 @@ def summary(*rows, total=88.0):
 class CoveragePolicyTests(unittest.TestCase):
     def setUp(self):
         self.policy = {
-            "file_floor": 70.0,
+            "file_floor": 90.0,
             "platforms": {
                 "Linux": {
                     "measured_total": 88.0,
                     "total_floor": 87.5,
-                    "allowlist": {
-                        "lua/direct/history/reverse.lua": 61.57,
-                    },
+                    "allowlist": {},
                 },
             },
         }
@@ -47,7 +47,7 @@ class CoveragePolicyTests(unittest.TestCase):
     def test_unlisted_file_below_floor_fails(self):
         text = summary(("lua/direct/new.lua", 60, 40, 60.0))
         _, errors, _ = evaluate(text, self.policy, "Linux")
-        self.assertIn("lua/direct/new.lua: 60.00% is below the 70.00% floor", errors[0])
+        self.assertIn("lua/direct/new.lua: 60.00% is below the 90.00% floor", errors[0])
 
     def test_never_loaded_source_is_added_as_zero_and_fails_the_floor(self):
         text = summary(("lua/direct/covered.lua", 90, 10, 90.0))
@@ -87,27 +87,10 @@ class CoveragePolicyTests(unittest.TestCase):
                 ["ftplugin/direct.lua", "lua/direct/covered.lua", "plugin/direct.lua"],
             )
 
-    def test_improved_allowlisted_file_requires_baseline_update(self):
-        text = summary(("lua/direct/history/reverse.lua", 65, 35, 65.0))
+    def test_all_below_floor_files_fail_without_allowlist_exceptions(self):
+        text = summary(("lua/direct/history/reverse.lua", 80, 20, 80.0))
         _, errors, _ = evaluate(text, self.policy, "Linux")
-        self.assertTrue(any("rose from allowlisted 61.57% to 65.00%" in error for error in errors))
-
-    def test_regressed_allowlisted_file_fails(self):
-        text = summary(("lua/direct/history/reverse.lua", 60, 40, 60.0))
-        _, errors, _ = evaluate(text, self.policy, "Linux")
-        self.assertTrue(any("fell from allowlisted 61.57% to 60.00%" in error for error in errors))
-
-    def test_allowlisted_file_reaching_floor_must_leave_allowlist(self):
-        text = summary(("lua/direct/history/reverse.lua", 70, 30, 70.0))
-        _, errors, _ = evaluate(text, self.policy, "Linux")
-        self.assertTrue(any("remove its stale allowlist entry" in error for error in errors))
-
-    def test_allowlist_entry_for_missing_file_fails(self):
-        text = summary(("lua/direct/other.lua", 90, 10, 90.0))
-        _, errors, _ = evaluate(text, self.policy, "Linux")
-        self.assertTrue(
-            any("lua/direct/history/reverse.lua: stale allowlist entry" in error for error in errors)
-        )
+        self.assertTrue(any("lua/direct/history/reverse.lua: 80.00% is below the 90.00% floor" in error for error in errors))
 
     def test_total_floor_is_enforced(self):
         text = summary(("lua/direct/ok.lua", 90, 10, 90.0), total=87.4)
@@ -116,7 +99,7 @@ class CoveragePolicyTests(unittest.TestCase):
 
     def test_total_floor_must_be_below_its_recorded_measurement(self):
         policy = {
-            "file_floor": 70.0,
+            "file_floor": 90.0,
             "platforms": {
                 "Linux": {
                     "measured_total": 87.5,
@@ -148,10 +131,7 @@ class CoveragePolicyTests(unittest.TestCase):
             "platforms": {
                 "Linux": {
                     "total_floor": 87.5,
-                    "allowlist": {
-                        "lua/direct/history/reverse.lua": 61.57,
-                        "lua/direct/history/crash_test_hook.lua": 33.33,
-                    },
+                    "allowlist": {},
                 },
             },
         }
@@ -161,9 +141,7 @@ class CoveragePolicyTests(unittest.TestCase):
             "platforms": {
                 "Linux": {
                     "total_floor": 87.6,
-                    "allowlist": {
-                        "lua/direct/history/reverse.lua": 62.0,
-                    },
+                    "allowlist": {},
                 },
             },
         }
@@ -176,7 +154,7 @@ class CoveragePolicyTests(unittest.TestCase):
             "platforms": {
                 "Linux": {
                     "total_floor": 87.5,
-                    "allowlist": {"lua/direct/history/reverse.lua": 61.57},
+                    "allowlist": {},
                 },
             },
         }
@@ -186,18 +164,111 @@ class CoveragePolicyTests(unittest.TestCase):
             "platforms": {
                 "Linux": {
                     "total_floor": 87.4,
-                    "allowlist": {
-                        "lua/direct/history/reverse.lua": 60.0,
-                        "lua/direct/new.lua": 20.0,
-                    },
+                    "allowlist": {},
                 },
             },
         }
         errors = check_baseline_transition(previous, current)
         self.assertTrue(any("total floor decreased" in error for error in errors))
-        self.assertTrue(any("coverage decreased" in error for error in errors))
-        self.assertTrue(any("allowlist grew" in error for error in errors))
         self.assertTrue(any("coverage source root was removed: plugin" in error for error in errors))
+
+    def test_platform_applicability_excludes_only_other_os_module(self):
+        sources = [
+            "lua/direct/platform/linux.lua",
+            "lua/direct/platform/darwin.lua",
+            "lua/direct/platform/posix.lua",
+            "lua/direct/platform/windows.lua",
+            "lua/direct/history/history.lua",
+        ]
+        self.assertEqual(
+            applicable_source_files(sources, "Windows"),
+            ["lua/direct/platform/windows.lua", "lua/direct/history/history.lua"],
+        )
+        self.assertEqual(
+            applicable_source_files(sources, "macOS-stable"),
+            [
+                "lua/direct/platform/darwin.lua",
+                "lua/direct/platform/posix.lua",
+                "lua/direct/history/history.lua",
+            ],
+        )
+        self.assertEqual(
+            applicable_source_files(sources, "Linux-stable"),
+            [
+                "lua/direct/platform/linux.lua",
+                "lua/direct/platform/posix.lua",
+                "lua/direct/history/history.lua",
+            ],
+        )
+
+    def test_platform_applicability_reuses_posix_adapter_without_duplicate_coverage(self):
+        sources = [
+            "lua/direct/platform/posix.lua",
+            "lua/direct/platform/linux.lua",
+            "lua/direct/platform/darwin.lua",
+            "lua/direct/platform/windows.lua",
+        ]
+        self.assertEqual(
+            applicable_source_files(sources, "Linux"),
+            ["lua/direct/platform/posix.lua", "lua/direct/platform/linux.lua"],
+        )
+        self.assertEqual(
+            applicable_source_files(sources, "macOS"),
+            ["lua/direct/platform/posix.lua", "lua/direct/platform/darwin.lua"],
+        )
+        self.assertEqual(
+            applicable_source_files(sources, "Windows"),
+            ["lua/direct/platform/windows.lua"],
+        )
+
+    def test_platform_report_inventory_does_not_count_other_os_rows(self):
+        rows = {
+            "lua/direct/platform/posix.lua": {"hits": 95, "missed": 5, "coverage": 95.0},
+            "lua/direct/platform/linux.lua": {"hits": 9, "missed": 1, "coverage": 90.0},
+            "lua/direct/platform/darwin.lua": {"hits": 0, "missed": 10, "coverage": 0.0},
+            "lua/direct/platform/windows.lua": {"hits": 0, "missed": 50, "coverage": 0.0},
+        }
+        sources = list(rows)
+        linux = applicable_report_files(rows, sources, "Linux")
+        macos = applicable_report_files(rows, sources, "macOS")
+        windows = applicable_report_files(rows, sources, "Windows")
+        self.assertEqual(set(linux), {"lua/direct/platform/posix.lua", "lua/direct/platform/linux.lua"})
+        self.assertEqual(set(macos), {"lua/direct/platform/posix.lua", "lua/direct/platform/darwin.lua"})
+        self.assertEqual(set(windows), {"lua/direct/platform/windows.lua"})
+
+    def test_platform_evaluation_ignores_unapplicable_source_and_report_rows(self):
+        policy = {
+            "file_floor": 90.0,
+            "platforms": {
+                "Windows": {
+                    "measured_total": 88.0,
+                    "total_floor": 87.9,
+                },
+            },
+        }
+        text = summary(
+            ("lua/direct/platform/posix.lua", 0, 10, 0.0),
+            ("lua/direct/platform/darwin.lua", 0, 10, 0.0),
+            ("lua/direct/platform/linux.lua", 0, 10, 0.0),
+            ("lua/direct/platform/windows.lua", 9, 1, 90.0),
+            ("lua/direct/ok.lua", 95, 5, 95.0),
+        )
+        rows, errors, _ = evaluate(
+            text,
+            policy,
+            "Windows",
+            source_files=[
+                "lua/direct/platform/posix.lua",
+                "lua/direct/platform/darwin.lua",
+                "lua/direct/platform/linux.lua",
+                "lua/direct/platform/windows.lua",
+                "lua/direct/ok.lua",
+            ],
+        )
+        self.assertNotIn("lua/direct/platform/posix.lua", [row[0] for row in rows])
+        self.assertNotIn("lua/direct/platform/linux.lua", [row[0] for row in rows])
+        self.assertNotIn("lua/direct/platform/darwin.lua", [row[0] for row in rows])
+        self.assertEqual(errors, [])
 
     def test_summary_rows_are_sorted_lowest_first(self):
         text = summary(

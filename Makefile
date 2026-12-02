@@ -16,7 +16,7 @@ LUACHECK ?= luacheck
 LUACHECK_MAX_WARNINGS ?= 0
 LUALS ?= lua-language-server
 LUALS_LOGPATH ?= $(CURDIR)/.cache/luals
-COVERAGE_MIN ?= 86
+COVERAGE_MIN ?= 90
 
 .PHONY: ci test lint coverage coverage-deps coverage-check coverage-summary live-startup e2e demo demo-record demo-gif demo-check listing-benchmark check-nvim
 

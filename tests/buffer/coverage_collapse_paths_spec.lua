@@ -1,0 +1,65 @@
+-- tests/buffer/coverage_collapse_paths_spec.lua -- collapse fallback and diff filtering.
+local H = require('tests.support.harness')
+
+H.describe('single-entry collapse edge paths', function()
+  H.it('filters collapsed children with the Git-diff snapshot', function()
+    local sb = H.sandbox()
+    local root = H.mkdir(sb.root, 'root')
+    local only = H.mkdir(root, 'only')
+    H.mkfile(only, 'visible.txt', { 'content' })
+
+    local git = require('direct.git')
+    local collapse = require('direct.buffer.collapse')
+    local restore = H.stub(git, 'status_for', function() return 'M' end)
+    local lines = collapse.collapse_single_entry_paths(root, { 'only/' }, {
+      capture = true,
+      show_hidden = true,
+      git_diff_only = true,
+      git_diff = {},
+      sort_options = {},
+    })
+    restore()
+
+    H.assert_eq(lines, { 'only/' }, 'the single-entry directory remains one collapsed row')
+  end)
+
+  H.it('consults the live listing when no saved directory snapshot exists', function()
+    local sb = H.sandbox()
+    local root = H.mkdir(sb.root, 'root')
+    local only = H.mkdir(root, 'only')
+    H.mkfile(only, 'visible.txt', { 'content' })
+
+    local collapse = require('direct.buffer.collapse')
+    local lines = collapse.collapse_single_entry_paths(root, { 'only/' }, {
+      state = {},
+      sort_options = {},
+    })
+
+    H.assert_eq(lines, { 'only/' }, 'the fallback listing still collapses the chain')
+  end)
+
+  H.it('reports a listing failure and keeps the collapsed row in capture mode', function()
+    local sb = H.sandbox()
+    local root = H.mkdir(sb.root, 'root')
+    local only = H.mkdir(root, 'only')
+    H.mkfile(only, 'visible.txt', { 'content' })
+
+    local buffer = require('direct.buffer.buffer')
+    local collapse = require('direct.buffer.collapse')
+    local restore = H.stub(buffer, 'read', function() return nil, 'cannot read directory' end)
+
+    local captured = collapse.collapse_single_entry_paths(root, { 'only/' }, {
+      capture = true,
+      sort_options = {},
+    })
+    local projected, _, _, err = collapse.collapse_single_entry_paths(root, { 'only/' }, {
+      state = {},
+      sort_options = {},
+    })
+    restore()
+
+    H.assert_eq(captured, { 'only/' }, 'capture mode keeps the row it cannot expand')
+    H.assert_nil(projected, 'projection without a snapshot refuses to guess')
+    H.assert_eq(err, 'cannot read directory', 'the read failure is surfaced')
+  end)
+end)

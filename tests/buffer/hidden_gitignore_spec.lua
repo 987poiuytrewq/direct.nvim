@@ -180,11 +180,11 @@ H.describe('hidden and Git-ignore filtering', function()
       { details = true }
     )
     local indicator = vim.tbl_filter(
-      function(mark) return mark[4].virt_text and mark[4].virt_text[1][1] == ' -- git status' end,
+      function(mark) return mark[4].virt_text and mark[4].virt_text[1][1] == ' git status' end,
       view_marks
     )
     H.assert_eq(#indicator, 1, 'Git-status view has one first-line indicator')
-    H.assert_eq(indicator[1][4].virt_text, { { ' -- git status', 'Comment' } }, 'indicator labels status view')
+    H.assert_eq(indicator[1][4].virt_text, { { ' git status', 'Comment' } }, 'indicator labels status view')
     H.assert_true(contains(filtered, 'changed-dir/'), 'changed descendant keeps its directory visible')
     H.assert_true(contains(filtered, 'changed.txt'), 'modified files are included')
     H.assert_true(contains(filtered, 'untracked.txt'), 'untracked files are included')
@@ -199,7 +199,7 @@ H.describe('hidden and Git-ignore filtering', function()
     local restored = H.buf_lines()
     H.assert_eq(
       #vim.tbl_filter(
-        function(mark) return mark[4].virt_text and mark[4].virt_text[1][1] == ' -- git status' end,
+        function(mark) return mark[4].virt_text and mark[4].virt_text[1][1] == ' git status' end,
         vim.api.nvim_buf_get_extmarks(
           vim.api.nvim_get_current_buf(),
           vim.api.nvim_get_namespaces()['direct-git-view'],

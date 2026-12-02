@@ -156,13 +156,13 @@ H.describe('Git branch diff filter', function()
     local view_namespace = vim.api.nvim_get_namespaces()['direct-git-view']
     local view_marks = vim.api.nvim_buf_get_extmarks(bufnr, view_namespace, 0, 1, { details = true })
     local indicator = vim.tbl_filter(
-      function(mark) return mark[4].virt_text and mark[4].virt_text[1][1] == ' -- git diff: main' end,
+      function(mark) return mark[4].virt_text and mark[4].virt_text[1][1] == ' git diff: main' end,
       view_marks
     )
     H.assert_eq(#indicator, 1, 'Git-diff view has one first-line indicator')
     H.assert_eq(
       indicator[1][4].virt_text,
-      { { ' -- git diff: main', 'Comment' } },
+      { { ' git diff: main', 'Comment' } },
       'indicator identifies the compared ref'
     )
     local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
@@ -179,7 +179,7 @@ H.describe('Git branch diff filter', function()
     local remaining_view_marks = vim.api.nvim_buf_get_extmarks(bufnr, view_namespace, 0, -1, { details = true })
     H.assert_eq(
       #vim.tbl_filter(
-        function(mark) return mark[4].virt_text and mark[4].virt_text[1][1]:find(' -- git diff', 1, true) == 1 end,
+        function(mark) return mark[4].virt_text and mark[4].virt_text[1][1]:find(' git diff', 1, true) == 1 end,
         remaining_view_marks
       ),
       0,

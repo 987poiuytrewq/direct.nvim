@@ -11,7 +11,7 @@ function M.set_git_timeout_indicator(bufnr, state)
   local timed_out = false
   if state and state.view_respect_gitignore then
     for _, snapshot in ipairs(state.directory_snapshots or {}) do
-      if snapshot.respect_gitignore and (snapshot.git_timeout or snapshot.git_unfiltered) then
+      if snapshot.respect_gitignore and snapshot.git_timeout then
         timed_out = true
         break
       end
@@ -166,10 +166,14 @@ local function capture_filter(root, show_hidden_override, respect_gitignore_over
   if snapshot.respect_gitignore then
     local git_snapshot, git_err = git.ignore_snapshot(root)
     if git_err then
-      if not git.is_timeout(git_err) then return nil, git_err end
-      snapshot.git_timeout = true
-      snapshot.git_timeout_error = git_err
-      git.warn_ignore_timeout(root, git_err)
+      if git.is_timeout(git_err) then
+        snapshot.git_timeout = true
+        snapshot.git_timeout_error = git_err
+        git.warn_ignore_timeout(root, git_err)
+      else
+        snapshot.git_unfiltered = true
+        snapshot.git_query_error = tostring(git_err)
+      end
     end
     snapshot.git = git_snapshot
     -- Preserve the distinction between an enabled filter outside a repository
@@ -203,13 +207,17 @@ local function filtered_paths(root, candidates, snapshot, git_inventory_cache, e
       if M.is_hidden_entry(name, path, kind, snapshot, view_context) then matches[#matches + 1] = path end
     end
   end
-  if snapshot.respect_gitignore and snapshot.git then
+  if snapshot.respect_gitignore and snapshot.git and not snapshot.git_query_error then
     local ignored, err = git.ignored_paths(snapshot.git, candidates, git_inventory_cache)
     if not ignored then
-      if not git.is_timeout(err) then return nil, err end
-      snapshot.git_timeout = true
-      snapshot.git_timeout_error = err
-      git.warn_ignore_timeout(snapshot.path, err)
+      if git.is_timeout(err) then
+        snapshot.git_timeout = true
+        snapshot.git_timeout_error = err
+        git.warn_ignore_timeout(snapshot.path, err)
+      else
+        snapshot.git_unfiltered = true
+        snapshot.git_query_error = tostring(err)
+      end
     else
       vim.list_extend(matches, ignored)
     end
@@ -252,7 +260,7 @@ local function list_with_snapshot(root, read, show_hidden_override, respect_giti
   table.sort(hidden)
   snapshot.hidden = hidden
   if snapshot.git then git.record_ignore_candidates(snapshot.git, root, all_names) end
-  if snapshot.git_timeout then snapshot.git_candidates = vim.deepcopy(all_names) end
+  if snapshot.git_timeout or snapshot.git_query_error then snapshot.git_candidates = vim.deepcopy(all_names) end
   return visible, snapshot
 end
 

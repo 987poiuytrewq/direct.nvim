@@ -330,13 +330,22 @@ do
             snapshot = directory_snapshot,
             git = retry_snapshot,
           }
-        elseif directory_snapshot.git_unfiltered then
+        elseif directory_snapshot.git_unfiltered and directory_snapshot.git_retry_snapshot then
           local retry_snapshot = directory_snapshot.git_retry_snapshot
           matches, git_err = git.ignore_snapshot_matches(retry_snapshot, directory_snapshot.path, checked_git)
           if matches ~= true then return refuse_git_query(bufnr, git_err) end
           timed_out_snapshots[#timed_out_snapshots + 1] = {
             snapshot = directory_snapshot,
             git = retry_snapshot,
+          }
+        elseif directory_snapshot.git_query_error then
+          local retry_snapshot
+          retry_snapshot, git_err = git.ignore_snapshot(directory_snapshot.path)
+          if git_err then return refuse_git_query(bufnr, git_err) end
+          timed_out_snapshots[#timed_out_snapshots + 1] = {
+            snapshot = directory_snapshot,
+            git = retry_snapshot,
+            failed_query = true,
           }
         else
           matches, git_err = git.ignore_snapshot_matches(directory_snapshot.git, directory_snapshot.path, checked_git)
@@ -551,7 +560,17 @@ do
         local unchanged, git_err = git.ignore_snapshot_matches(nil, directory_snapshot.path, checked_git)
         if unchanged ~= true then return refuse_git_query(bufnr, git_err) end
       end
-      if not options.preview then remember_git_retry(directory_snapshot, retry_snapshot) end
+      if not options.preview then
+        if retry.failed_query then
+          git.record_ignore_candidates(retry_snapshot, directory_snapshot.path, directory_snapshot.git_candidates or {})
+          directory_snapshot.git = retry_snapshot
+          directory_snapshot.git_query_error = nil
+          directory_snapshot.git_unfiltered = false
+          directory_snapshot.git_retry_snapshot = nil
+        else
+          remember_git_retry(directory_snapshot, retry_snapshot)
+        end
+      end
     end
     if not options.preview and #timed_out_snapshots > 0 then set_git_timeout_indicator(bufnr, state) end
     local added_expand_paths, added_focus_path = {}, nil

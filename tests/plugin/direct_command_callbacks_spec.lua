@@ -1,4 +1,4 @@
--- Command callback and ExitPre coverage for plugin/direct.lua.
+-- ExitPre and user-command callback behavior registered by plugin/direct.lua.
 --
 -- The command surface itself is asserted in entry_spec; this spec drives the
 -- callbacks and completion adapters so their delegation and error handling are

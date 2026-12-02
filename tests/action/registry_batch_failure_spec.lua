@@ -1,4 +1,4 @@
--- tests/action/coverage_registry_failure_paths_spec.lua -- registry batching and parsing edges.
+-- tests/action/registry_batch_failure_spec.lua -- registry validation and batch rollback behavior.
 local H = require('tests.support.harness')
 local M = require('direct.action.action')
 local registry = require('direct.action.registry')

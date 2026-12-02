@@ -23,7 +23,7 @@ end
 
 local function notifications_contain(list, needle) return table.concat(list, '\n'):find(needle, 1, true) ~= nil end
 
-H.describe('action asynchronous and failure branches', function()
+H.describe('action asynchronous failures', function()
   H.it('split_names treats a non-string field as no names', function()
     H.assert_eq(M.split_names(nil), {}, 'nil has no names')
     H.assert_eq(M.split_names(7), {}, 'a number has no names')

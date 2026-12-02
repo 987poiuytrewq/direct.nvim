@@ -1,4 +1,4 @@
--- Guard branches for standalone buffer navigation.
+-- Standalone buffer navigation attachment and pending-operation behavior.
 --
 -- navigation_module_spec only asserts the exported surface. These tests drive
 -- the pending-operation refusals and the parent-module adapter so a refused

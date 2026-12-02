@@ -1,6 +1,5 @@
--- Targeted coverage for sync orchestration guards and failure seams.
--- These branches protect the buffer from partial work when the surrounding
--- register/history/trash services refuse a save.
+-- Sync orchestration refusals that preserve the buffer from partial work when
+-- register, history, or trash services cannot complete a save.
 local sync = require('tests.support.sync_helpers').new()
 local H = sync.H
 local buffer = sync.buffer

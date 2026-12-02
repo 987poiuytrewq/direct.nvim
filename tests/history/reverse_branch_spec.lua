@@ -1,4 +1,4 @@
--- Failure and orchestration branches for the history reversal module.
+-- History reversal refusals, recovery, and asynchronous coordination.
 -- The module is intentionally built from injected history/owner leaves, so these
 -- tests supply a small in-memory history and assert the externally visible
 -- result: returned error, notification, callback, and emitted file operations.
@@ -120,7 +120,7 @@ local function preflighted(state, extra)
   return options
 end
 
-H.describe('history reverse failure paths', function()
+H.describe('history reversal refusals and recovery', function()
   H.it('rejects an unknown direction after preflight', function()
     local env = make_env()
     local result, err = run_sync(env, 'sideways')

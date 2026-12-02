@@ -1,4 +1,4 @@
--- tests/action/coverage_action_failure_paths_spec.lua -- action error branches.
+-- tests/action/unpaste_failure_spec.lua -- refusal and rollback behavior.
 local H = require('tests.support.harness')
 local M = require('direct.action.action')
 local fs = require('direct.fs')
@@ -32,7 +32,7 @@ local function prepare_unpaste(sb, names)
   return M.Unpaste(dst, reg, names, names), dst, reg
 end
 
-H.describe('action: single-entry failure paths', function()
+H.describe('action: single-entry refusal and cleanup behavior', function()
   H.it('reports async destination and close failures', function()
     local sb = H.sandbox()
     local source = H.mkfile(sb.root, 'source.txt', { 'source' })

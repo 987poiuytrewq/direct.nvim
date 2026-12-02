@@ -1,4 +1,4 @@
--- Error and non-file branches for Git worktree restore.
+-- Git worktree restore refusal and process-result behavior.
 --
 -- git_restore_spec covers the confirmed happy path. These tests inject status,
 -- backup, and process failures so the command reports them without losing work
@@ -60,7 +60,7 @@ end
 
 local function text(list) return table.concat(list, '\n') end
 
-H.describe('Git restore failure branches', function()
+H.describe('Git restore refusals and process results', function()
   H.it('reports an unavailable selected path or Git status', function()
     local result, err, notifications = with_restore_env({ err = 'row vanished' })
     H.assert_nil(result, 'a missing row does not start a restore')

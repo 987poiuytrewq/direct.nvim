@@ -1,4 +1,4 @@
--- Targeted coverage for buffer toggle guards that protect unsaved listings.
+-- Buffer toggle refusal and rollback behavior for unsaved or unavailable listings.
 -- Every refusal must preserve the listing state and never rebuild the view.
 local H = require('tests.support.harness')
 local buffer = require('direct.buffer.buffer')

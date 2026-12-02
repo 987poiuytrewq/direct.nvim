@@ -1,4 +1,4 @@
--- Error and validation branches for the history coordinator.
+-- History coordinator error handling and validation.
 --
 -- These tests inject lock, journal, backup, and executor failures through the
 -- module seams. They assert the public contract: no stack is silently changed,
@@ -23,7 +23,7 @@ local function write_stack(sb, name, bytes)
   return path
 end
 
-H.describe('history coordinator failure branches', function()
+H.describe('history coordinator error handling', function()
   H.it('reports a lock that cannot be released after the callback', function()
     local restore_acquire = H.stub(lock, 'acquire', function() return true end)
     local restore_release = H.stub(lock, 'release', function() return nil, 'release failed' end)

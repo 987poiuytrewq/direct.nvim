@@ -1,4 +1,4 @@
--- tests/history/coverage_view_format_paths_spec.lua -- classifier and view edge paths.
+-- tests/history/history_display_format_spec.lua -- legacy format classification and history display.
 local H = require('tests.support.harness')
 
 local function write_history(sb, name, bytes)

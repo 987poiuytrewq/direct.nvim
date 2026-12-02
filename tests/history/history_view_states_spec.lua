@@ -1,9 +1,7 @@
--- Branch coverage for the read-only filesystem history view.
+-- Display states and recovery-journal behavior for the read-only history view.
 --
--- history_view_spec covers the happy path and damaged current history. These
--- tests cover the remaining display states: legacy stacks, empty current
--- stacks, malformed records, paste path expansion, actions with no paths, and
--- recovery-journal diagnostics.
+-- Adds display-state behavior for legacy and empty stacks, malformed records,
+-- paste paths, pathless actions, and recovery-journal diagnostics.
 
 local H = require('tests.support.harness')
 local action = require('direct.action.action')
@@ -26,7 +24,7 @@ end
 
 local function text_of(lines) return table.concat(lines, '\n') end
 
-H.describe('history view display branches', function()
+H.describe('history view states', function()
   H.it('expands paste destinations and their entry paths', function()
     local sb = H.sandbox()
     local destination = vim.fs.joinpath(sb.root, 'target')

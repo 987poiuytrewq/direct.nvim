@@ -1,6 +1,6 @@
--- Targeted coverage for the POSIX rename primitive's refusal paths.
--- The real syscalls are exercised by filesystem specs; these tests stand in for
--- errno and declaration paths that are hard to provoke on a healthy host.
+-- POSIX/Linux/Darwin no-replace rename behavior and refusal paths.
+-- Filesystem specs exercise the real syscalls; these isolate errno and
+-- declaration failures that are difficult to provoke on a healthy host.
 local H = require('tests.support.harness')
 
 local function load_posix_with(fake_ffi)

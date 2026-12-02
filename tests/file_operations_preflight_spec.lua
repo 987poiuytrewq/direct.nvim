@@ -1,4 +1,4 @@
--- tests/file_operations_coverage_spec.lua -- fallback roots and rename preflight.
+-- LSP file-operation fallback roots and rename preflight behavior.
 --
 -- The main spec covers protocol scoping and normal edits. These focused cases
 -- pin the compatibility fallbacks and the preflight refusals that must happen
@@ -35,7 +35,7 @@ local function rename_pair(root, old_name, new_name)
   }
 end
 
-H.describe('LSP file operations coverage', function()
+H.describe('LSP file-operation preflight', function()
   H.it('uses root_dir when folders have no usable URI and classifies folder filters', function()
     local sb = H.sandbox()
     local root = H.mkdir(sb.root, 'workspace')

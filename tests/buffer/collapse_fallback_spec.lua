@@ -1,7 +1,7 @@
--- tests/buffer/coverage_collapse_paths_spec.lua -- collapse fallback and diff filtering.
+-- tests/buffer/collapse_fallback_spec.lua -- collapse fallback and diff filtering.
 local H = require('tests.support.harness')
 
-H.describe('single-entry collapse edge paths', function()
+H.describe('single-entry collapse fallbacks', function()
   H.it('filters collapsed children with the Git-diff snapshot', function()
     local sb = H.sandbox()
     local root = H.mkdir(sb.root, 'root')

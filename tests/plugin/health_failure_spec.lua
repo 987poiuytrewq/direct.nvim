@@ -11,7 +11,7 @@ local function health_lines()
   return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n')
 end
 
-H.describe('health diagnostic failure branches', function()
+H.describe('health diagnostic failures', function()
   H.it('reports Git that cannot start or whose version check raises', function()
     local restore_system = H.stub(vim, 'system', function() error('spawn failed') end)
     local text = health_lines()
@@ -39,6 +39,20 @@ H.describe('health diagnostic failure branches', function()
       text:find('Git version check failed: fatal: not a repo', 1, true) ~= nil,
       'the failing command stderr is shown'
     )
+  end)
+
+  H.it('kills a Git version process that exceeds its timeout', function()
+    local killed = false
+    local restore = H.stub(vim, 'system', function()
+      return {
+        wait = function() return nil end,
+        kill = function() killed = true end,
+      }
+    end)
+    local text = health_lines()
+    restore()
+    H.assert_true(text:find('Git version check timed out', 1, true) ~= nil, 'timeout is reported')
+    H.assert_true(killed, 'timed-out process is killed')
   end)
 
   H.it('reports an unwritable data directory and skips history', function()
@@ -99,6 +113,33 @@ H.describe('health diagnostic failure branches', function()
     )
     text = health_lines()
     H.assert_true(text:find('undo.log: recognized legacy history', 1, true) ~= nil, 'legacy history is identified')
+  end)
+
+  H.it('reports the health-specific unreadable undo stack diagnostic', function()
+    local log = require('direct.log')
+    local real_read_raw = log.read_raw
+    local restore = H.stub(log, 'read_raw', function(path)
+      if tostring(path):find('undo.log', 1, true) then return nil, 'denied', true end
+      return real_read_raw(path)
+    end)
+    local text = health_lines()
+    restore()
+    H.assert_true(text:find('undo.log is unreadable: denied', 1, true) ~= nil, 'the undo read failure is reported')
+  end)
+
+  H.it('preserves legacy history without migrating it during diagnostics', function()
+    local sb = H.sandbox()
+    local directory = vim.fs.joinpath(sb.data_home, 'direct/history')
+    vim.fn.mkdir(directory, 'p')
+    local path = vim.fs.joinpath(directory, 'undo.log')
+    local legacy = '#direct-history-v3\nmv\t/a\t/b\n'
+    H.assert_true(require('direct.log').write_raw_atomic(path, legacy), 'write legacy stack fixture')
+    local text = health_lines()
+    H.assert_true(
+      text:find('undo.log: recognized legacy history; it will be backed up on use', 1, true) ~= nil,
+      'legacy stack is reported'
+    )
+    H.assert_eq(require('direct.log').read_raw(path), legacy, 'health inspection leaves legacy history unchanged')
   end)
 
   H.it('reports an unreadable and a damaged recovery journal', function()

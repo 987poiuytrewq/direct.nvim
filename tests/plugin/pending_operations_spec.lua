@@ -1,4 +1,4 @@
--- tests/plugin/coverage_pending_plan_spec.lua -- pending-save and plan-view edge paths.
+-- tests/plugin/pending_operations_spec.lua -- queued-save lifecycle and plan-view behavior.
 local H = require('tests.support.harness')
 
 H.describe('pending operation bookkeeping', function()
@@ -54,32 +54,5 @@ H.describe('pending operation bookkeeping', function()
     H.assert_true(pending.refuse('delete'), 'a different operation is refused')
     H.assert_notified('cannot delete while sync is pending', vim.log.levels.WARN)
     pending.finish()
-  end)
-end)
-
-H.describe('plan view empty state and close mapping', function()
-  H.it('shows the empty plan and closes its floating window', function()
-    local view = require('direct.plan_view')
-    local bufnr, winid = view.show({ actions = {} }, nil, '/tmp/root')
-    H.assert_true(vim.api.nvim_win_is_valid(winid), 'the floating window opens')
-    local text = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
-    H.assert_true(text:find('No filesystem actions are planned.', 1, true) ~= nil, 'the empty plan is explained')
-
-    local close
-    for _, map in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
-      if map.lhs == 'q' and type(map.callback) == 'function' then
-        close = map.callback
-        break
-      end
-    end
-    if close then
-      vim.bo[bufnr].bufhidden = 'hide'
-      close()
-      H.assert_false(vim.api.nvim_win_is_valid(winid), 'q closes the floating window')
-      if vim.api.nvim_buf_is_valid(bufnr) then close() end
-    else
-      vim.api.nvim_win_call(winid, function() vim.cmd('normal q') end)
-      H.assert_false(vim.api.nvim_win_is_valid(winid), 'q closes the floating window')
-    end
   end)
 end)

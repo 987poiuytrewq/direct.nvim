@@ -1,4 +1,4 @@
--- Unit coverage for the test-only crash checkpoints. Production runs leave both
+-- Behavior tests for test-only crash checkpoints. Production runs leave both
 -- environment variables unset, so the hook must be a no-op. When the trace or
 -- crash variable is present it appends one label per call and stops the process
 -- only at an exact label match.

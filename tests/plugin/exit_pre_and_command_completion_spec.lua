@@ -1,4 +1,4 @@
--- tests/plugin/coverage_direct_plugin_paths_spec.lua -- ExitPre and command completion edges.
+-- tests/plugin/exit_pre_and_command_completion_spec.lua -- ExitPre and command completion behavior.
 local H = require('tests.support.harness')
 
 local function exit_pre_callback()

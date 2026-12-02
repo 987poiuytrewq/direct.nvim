@@ -1,4 +1,4 @@
--- tests/git/git_restore_coverage_spec.lua -- backup types and refusal paths for worktree restores.
+-- Backup types and refusal behavior for Git worktree restores.
 --
 -- The integration spec proves the happy path against a real repository. These
 -- focused tests pin the remaining contracts: every supported worktree entry
@@ -82,7 +82,7 @@ local function run_restore(options)
   }
 end
 
-H.describe('git restore coverage', function()
+H.describe('Git restore backup and refusal behavior', function()
   H.it('backs up files, symlinks, and directories before starting the restore', function()
     local sb = H.sandbox()
     local root = H.mkdir(sb.root, 'worktree')
@@ -167,34 +167,6 @@ H.describe('git restore coverage', function()
     H.assert_notified('cannot inspect Git changes', vim.log.levels.ERROR)
   end)
 
-  H.it('refuses when the recheck fails or the change set moved during confirmation', function()
-    local sb = H.sandbox()
-    local root = H.mkdir(sb.root, 'worktree')
-    local target = H.mkfile(root, 'file.txt', { 'WORKTREE' })
-    local listing = fake_listing(root, target, 'file.txt')
-
-    local recheck = run_restore({
-      listing = listing,
-      changes_for_call = function(call) return call == 1 and { target } or nil, 'recheck failed' end,
-    })
-    H.assert_nil(recheck.result, 'a failed recheck refuses the restore')
-    H.assert_eq(recheck.err, 'recheck failed')
-    H.assert_notified('cannot recheck Git changes', vim.log.levels.ERROR)
-
-    local first, second = target, root .. '/other.txt'
-    local changed = run_restore({
-      listing = listing,
-      changes_for_call = function(call) return call == 1 and { first } or { second } end,
-    })
-    H.assert_nil(changed.result, 'a moved change set refuses the restore')
-    H.assert_true(
-      tostring(changed.err):find('changes changed while awaiting confirmation', 1, true) ~= nil,
-      'the refusal explains the recheck: ' .. tostring(changed.err)
-    )
-    H.assert_eq(#trash.entries(), 0, 'nothing is backed up when the recheck changes')
-    H.assert_notified('nothing was restored', vim.log.levels.WARN)
-  end)
-
   H.it('refuses when the restore command cannot be prepared', function()
     local sb = H.sandbox()
     local root = H.mkdir(sb.root, 'worktree')
@@ -236,27 +208,6 @@ H.describe('git restore coverage', function()
     H.assert_notified('cannot back up Git worktree changes', vim.log.levels.ERROR)
   end)
 
-  H.it('reports a backup whose metadata cannot be written', function()
-    local sb = H.sandbox()
-    local root = H.mkdir(sb.root, 'worktree')
-    local file = H.mkfile(root, 'file.txt', { 'WORKTREE' })
-    local outcome = run_restore({
-      listing = fake_listing(root, file, 'file.txt'),
-      changes = { file },
-      extra_stubs = {
-        { trash, 'write_metadata', function() return nil, 'metadata unavailable' end },
-      },
-    })
-
-    H.assert_nil(outcome.result, 'a failed metadata write refuses the restore')
-    H.assert_true(
-      tostring(outcome.err):find('backup exists at', 1, true) ~= nil
-        and tostring(outcome.err):find('metadata unavailable', 1, true) ~= nil,
-      'the refusal names the backup and metadata error: ' .. tostring(outcome.err)
-    )
-    H.assert_notified('cannot back up Git worktree changes', vim.log.levels.ERROR)
-  end)
-
   H.it('reports a symlink whose target cannot be read', function()
     local sb = H.sandbox()
     local root = H.mkdir(sb.root, 'worktree')
@@ -287,26 +238,4 @@ H.describe('git restore coverage', function()
     H.assert_notified('cannot back up Git worktree changes', vim.log.levels.ERROR)
   end)
 
-  H.it('emits a failure event when the restore process cannot start', function()
-    local sb = H.sandbox()
-    local root = H.mkdir(sb.root, 'worktree')
-    local file = H.mkfile(root, 'file.txt', { 'WORKTREE' })
-    local outcome = run_restore({
-      listing = fake_listing(root, file, 'file.txt'),
-      changes = { file },
-      no_process = true,
-      process_error = 'spawn refused',
-    })
-
-    H.assert_true(outcome.ok, 'a spawn failure is handled normally')
-    H.assert_nil(outcome.result, 'no process is returned')
-    H.assert_eq(outcome.err, 'spawn refused')
-    H.assert_eq(#outcome.emitted, 1, 'the post event is still emitted')
-    H.assert_eq(outcome.emitted[1].name, 'DirectGitRestorePost')
-    H.assert_false(outcome.emitted[1].data.success, 'the event reports failure')
-    H.assert_eq(outcome.emitted[1].data.error, 'spawn refused', 'the event carries the spawn error')
-    H.assert_eq(outcome.emitted[1].data.root, root)
-    H.assert_eq(outcome.emitted[1].data.target, file)
-    H.assert_eq(#trash.entries(), 1, 'the backup made before the spawn failure remains')
-  end)
 end)

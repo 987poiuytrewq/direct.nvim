@@ -1,4 +1,4 @@
--- Failure and reservation branches for trash sidecar metadata.
+-- Trash sidecar refusal and reservation behavior.
 --
 -- trash_spec covers the normal write/recover flow. These tests pin the
 -- fail-closed checks around an existing sidecar so a damaged or foreign file
@@ -126,5 +126,33 @@ H.describe('trash metadata existing sidecar guards', function()
 
     H.assert_nil(written, 'a reservation for another path is refused')
     H.assert_eq(err, 'trash slot metadata is damaged', 'the mismatch is reported')
+  end)
+
+  H.it('refuses to overwrite ordinary metadata but replaces a matching reservation', function()
+    local sb = H.sandbox()
+    local original = H.mkfile(sb.root, 'original.txt', { 'payload' })
+    local occupied = vim.fs.joinpath(sb.root, 'trash', 'occupied')
+
+    H.assert_true(metadata.write(occupied, original), 'ordinary metadata is written')
+    local overwritten, overwrite_err = metadata.write(occupied, original)
+    H.assert_nil(overwritten, 'ordinary metadata cannot be overwritten')
+    H.assert_eq(overwrite_err, 'trash slot metadata already exists')
+
+    local reserved = vim.fs.joinpath(sb.root, 'trash', 'reserved')
+    H.assert_true(metadata.write_reservation(reserved, original), 'a reservation is written')
+    H.assert_true(metadata.reserved(reserved), 'the reservation is recognized')
+    H.assert_true(metadata.write(reserved, original), 'ordinary metadata replaces the reservation')
+  end)
+
+  H.it('does not refresh a malformed reservation sidecar', function()
+    local sb = H.sandbox()
+    local original = H.mkfile(sb.root, 'original.txt', { 'payload' })
+    local slot = vim.fs.joinpath(sb.root, 'trash', 'damaged')
+    ensure_parent(metadata.path(slot))
+    H.assert_true(log.write_raw_atomic(metadata.path(slot), 'not json\n'), 'write damaged sidecar')
+
+    local written, err = metadata.write_reservation(slot, original)
+    H.assert_nil(written, 'damaged metadata is not overwritten')
+    H.assert_eq(err, 'trash slot metadata is damaged')
   end)
 end)

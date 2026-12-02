@@ -1,4 +1,4 @@
--- tests/history/coverage_paste_paths_spec.lua -- paste journal failure paths.
+-- tests/history/paste_journal_validation_spec.lua -- paste journal validation and failure behavior.
 local H = require('tests.support.harness')
 
 local function coordinator(overrides)
@@ -33,7 +33,7 @@ local function paste_action()
   return action.Paste(root, root .. '-dst', { 'a.txt' }, { 'a.txt' })
 end
 
-H.describe('history paste journal failure paths', function()
+H.describe('history paste journal validation and error handling', function()
   H.it('requires a Paste action for both begin entry points', function()
     local paste = require('direct.history.paste')
     local begun, err = paste.begin_paste({ name = 'touch' }, coordinator())

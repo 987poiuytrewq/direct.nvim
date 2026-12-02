@@ -1,4 +1,4 @@
--- tests/filesystem/fs_coverage_spec.lua -- deeper coverage for copy, move, rename, and probe paths.
+-- tests/filesystem/fs_copy_rename_edge_spec.lua -- copy, move, rename, and probe edge behavior.
 --
 -- These tests exercise the remaining filesystem contracts that the main
 -- fs_spec leaves to integration callers: the native no-replace probe, the
@@ -77,7 +77,7 @@ local function has_source_quarantine(root)
   return false
 end
 
-H.describe('fs coverage', function()
+H.describe('filesystem copy, move, and rename edge behavior', function()
   H.it('unique_temp_path rejects an empty parent and names entries inside a valid one', function()
     local ok, err = fs.unique_temp_path(nil)
     H.assert_nil(ok, 'a missing parent is rejected')

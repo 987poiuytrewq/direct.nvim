@@ -1,4 +1,4 @@
--- tests/filesystem/paths_validation_spec.lua -- UTF-8 and canonical-path guards.
+-- tests/filesystem/path_input_validation_spec.lua -- UTF-8 and canonical-path validation.
 --
 -- valid_utf8 and validate_canonical_path are the last gate before a path is
 -- stored or replayed from history. These cases pin every rejection class the
@@ -8,7 +8,7 @@
 local H = require('tests.support.harness')
 local paths = require('direct.paths')
 
-H.describe('paths validation', function()
+H.describe('filesystem path input validation', function()
   H.it('valid_utf8 accepts the boundary sequences of every UTF-8 length', function()
     local valid = {
       'plain/ascii',

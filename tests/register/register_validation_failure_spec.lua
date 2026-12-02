@@ -1,4 +1,4 @@
--- tests/register/coverage_register_failure_paths_spec.lua -- register refusal paths.
+-- tests/register/register_validation_failure_spec.lua -- invalid inputs and storage refusals.
 local H = require('tests.support.harness')
 local reg = require('direct.register')
 

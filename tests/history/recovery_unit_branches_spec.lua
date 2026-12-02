@@ -1,4 +1,4 @@
--- Unit coverage for restart recovery classification and resumption.
+-- Restart recovery classification and resumption behavior.
 --
 -- recovery.new injects every filesystem/coordinator seam, so these tests model
 -- the on-disk identities directly instead of relying on crash timing. They pin
@@ -73,7 +73,7 @@ local function make_env_deps()
   return env[1], env[3]
 end
 
-H.describe('history recovery unit branches', function()
+H.describe('history recovery classification and replay', function()
   H.it('compares identities by inode, path, and nil markers', function()
     local api = make_env()
     H.assert_true(api.identities_equal(nil, vim.NIL), 'nil and vim.NIL are equivalent')

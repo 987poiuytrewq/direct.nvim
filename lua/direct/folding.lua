@@ -142,9 +142,7 @@ function M._handle_mouse_click(buffer, mouse)
       -- otherwise fall back to the glyph width (some Neovim versions report
       -- the virtual-text cursor column at the glyph itself).
       local glyph_width = icon_pos.curscol and icon_pos.curscol - icon_pos.col - 1 or 0
-      if glyph_width <= 0 then
-        glyph_width = vim.fn.strdisplaywidth(require('direct.config').options.icons.folder)
-      end
+      if glyph_width <= 0 then glyph_width = vim.fn.strdisplaywidth(require('direct.config').options.icons.folder) end
       is_icon_click = glyph_width > 0
         and mouse.screencol >= icon_pos.col
         and mouse.screencol < icon_pos.col + glyph_width

@@ -145,3 +145,10 @@ H.describe('isolation: with_env restores unset variables', function()
     H.assert_nil(vim.env[UNSET_ON_RAISE], 'previously-unset variable is unset after a raise')
   end)
 end)
+
+H.describe('isolation: registered stubs', function()
+  H.it(
+    'restores registered stubs after a failed test',
+    function() H.assert_true(H.run_isolation_probe(), 'stub restoration survives a test failure') end
+  )
+end)

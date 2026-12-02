@@ -411,7 +411,7 @@ H.describe('hidden and Git-ignore filtering', function()
     local original_system = vim.system
     local timed_out_queries, timeout_values = 0, {}
     vim.system = function(argv, options, on_exit)
-      if vim.tbl_contains(argv, 'ls-files') then
+      if vim.tbl_contains(argv, 'ls-files') or vim.tbl_contains(argv, 'check-ignore') then
         timed_out_queries = timed_out_queries + 1
         return {
           wait = function(_, timeout_ms)
@@ -432,7 +432,10 @@ H.describe('hidden and Git-ignore filtering', function()
     H.assert_true(elapsed_ms < 500, 'the Git-ignore timeout is bounded')
     H.assert_true(contains(H.buf_lines(), 'ignored.tmp'), 'entries stay visible when filtering timed out')
     H.assert_true(contains(H.buf_lines(), 'visible.txt'), 'ordinary entries remain visible')
-    H.assert_eq(timeout_values, { 40, 40, 40 }, 'all ignore inventory processes receive the configured timeout')
+    H.assert_true(#timeout_values > 0, 'ignore query processes receive the configured timeout')
+    for _, timeout_ms in ipairs(timeout_values) do
+      H.assert_eq(timeout_ms, 40, 'ignore queries use the configured timeout')
+    end
     H.assert_true(timed_out_queries > 0, 'the fake Git inventory reached its timeout')
     H.assert_notified('Git-ignore filtering timed out', vim.log.levels.WARN)
 

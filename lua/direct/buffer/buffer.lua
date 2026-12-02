@@ -130,9 +130,24 @@ local function update_git_view_indicator(bufnr, state)
     label = ref and (' git diff: ' .. ref) or ' git diff'
   end
   if label then
+    local options = require('direct.config').options
+    local status_width = 0
+    if options.git.enabled and options.git.show_symbols ~= false then
+      local symbols = options.git.symbols or {}
+      status_width = math.max(
+        vim.api.nvim_strwidth(symbols.added or ''),
+        vim.api.nvim_strwidth(symbols.modified or ''),
+        vim.api.nvim_strwidth(symbols.deleted or ''),
+        vim.api.nvim_strwidth(symbols.renamed or ''),
+        vim.api.nvim_strwidth(symbols.conflict or ''),
+        vim.api.nvim_strwidth(symbols.ignored or ''),
+        vim.api.nvim_strwidth(symbols.staged or '')
+      ) * 2 + 2
+    end
     vim.api.nvim_buf_set_extmark(bufnr, git_view_namespace, 0, 0, {
       virt_text = { { label, 'Comment' } },
       virt_text_pos = 'right_align',
+      virt_text_win_col = math.max(0, vim.api.nvim_win_get_width(0) - status_width - vim.api.nvim_strwidth(label)),
       hl_mode = 'combine',
       priority = 200,
     })

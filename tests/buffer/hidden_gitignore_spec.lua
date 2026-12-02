@@ -185,6 +185,12 @@ H.describe('hidden and Git-ignore filtering', function()
     )
     H.assert_eq(#indicator, 1, 'Git-status view has one first-line indicator')
     H.assert_eq(indicator[1][4].virt_text, { { ' git status', 'Comment' } }, 'indicator labels status view')
+    local symbol_width = vim.api.nvim_strwidth(require('direct.config').options.git.symbols.modified)
+    H.assert_eq(
+      indicator[1][4].virt_text_win_col,
+      vim.api.nvim_win_get_width(0) - (symbol_width * 2 + 2) - vim.api.nvim_strwidth(' git status'),
+      'status label reserves two Git symbols and their spacing'
+    )
     H.assert_true(contains(filtered, 'changed-dir/'), 'changed descendant keeps its directory visible')
     H.assert_true(contains(filtered, 'changed.txt'), 'modified files are included')
     H.assert_true(contains(filtered, 'untracked.txt'), 'untracked files are included')

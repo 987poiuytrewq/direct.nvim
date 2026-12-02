@@ -23,7 +23,6 @@ ALLOWLIST = {
     "lua/direct/buffer/undo_state.lua:local reconcile_undone_materialization@323": 190,
     "lua/direct/buffer/sync_plan.lua:local build_actions@408": 177,
     "lua/direct/buffer/undo_state.lua:local restore_undone_collapse@151": 161,
-    "lua/direct/buffer/buffer.lua:local set_options@235": 137,
     "lua/direct/history/history.lua:M.apply_async@1084": 132,
     "lua/direct/file_operations.lua:local resource_expectations@272": 126,
 }

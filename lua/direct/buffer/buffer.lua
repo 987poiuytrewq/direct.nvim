@@ -241,95 +241,85 @@ local function ensure_direct_syntax(bufnr)
   end)
 end
 
-local function set_options(bufnr)
-  next_state_generation = next_state_generation + 1
-  local generation = next_state_generation
-  state_generations[bufnr] = generation
-  vim.bo[bufnr].buftype = 'acwrite'
-  vim.bo[bufnr].buflisted = true
-  vim.bo[bufnr].swapfile = false
-  -- Keep a dirty listing available while navigating to another directory even
-  -- when the user's global 'hidden' option is off.
-  vim.bo[bufnr].bufhidden = 'hide'
-  vim.bo[bufnr].filetype = constants.FILETYPE
-  ensure_direct_syntax(bufnr)
-  -- BufWriteCmd <buffer>: modified listings sync, while a clean `:write`
-  -- refreshes from disk instead of interpreting external changes as deletions.
-  -- Each buffer owns a shared group outside `direct` so re-sourcing
-  -- plugin/direct.lua can clear its global handlers without removing this one.
-  -- Clear only this buffer's previous handler so relisting cannot stack handlers.
+local function release_buffer_state(bufnr, generation)
+  if state_generations[bufnr] ~= generation then return end
+  state_generations[bufnr] = nil
+  states[bufnr] = nil
+  deleted_guards[bufnr] = nil
+end
+
+local function handle_buffer_wipe(bufnr, generation)
+  if state_generations[bufnr] ~= generation then return end
+  local function release_state() release_buffer_state(bufnr, generation) end
+  local save_wiped = pending.save_wiped(bufnr, release_state)
+  local active_sync_wiped = not save_wiped
+    and pending.active_for_buffer(bufnr, 'sync')
+    and pending.defer_cleanup(bufnr, release_state)
+  if save_wiped or active_sync_wiped then
+    ui.notify(
+      'direct: listing buffer is gone; its save continues in the background. '
+        .. 'The journal will recover an interrupted operation on the next start.',
+      vim.log.levels.WARN
+    )
+    return
+  end
+  local operation = pending_sync[bufnr]
+  if operation then
+    if operation.cancel then operation.cancel() end
+    operation.cleanup()
+  end
+  release_state()
+end
+
+local function handle_buffer_write(bufnr)
+  vim.api.nvim_set_current_buf(bufnr)
+  if not vim.bo[bufnr].modified then
+    if pending.refuse('sync') then return end
+    M.restore():list({ reset_undo = true })
+    return
+  end
+  if not pending.can_queue_save() then
+    pending.refuse('sync')
+    return
+  end
+  local listing_buffer = M.restore()
+  local completed, result, sync_err, sync_detail = false, nil, nil, nil
+  pending.enqueue_save(bufnr, function(done)
+    if not vim.api.nvim_buf_is_valid(bufnr) then
+      done(nil, 'listing buffer was closed before its queued save could start')
+      return true
+    end
+    vim.api.nvim_buf_call(bufnr, function()
+      local started, start_err = listing_buffer:sync_async(done)
+      if not started then done(nil, start_err) end
+    end)
+    return true
+  end, function(ok, err, detail)
+    completed, result, sync_err, sync_detail = true, ok, err, detail
+  end)
+  while not completed do
+    local _, wait_err = vim.wait(60000, function() return completed end, 10)
+    if wait_err == -2 then
+      ui.notify('direct: stopped waiting for the save; it continues in the background', vim.log.levels.INFO)
+      return
+    end
+  end
+  if result == nil then error(sync_detail or sync_err or 'direct sync refused') end
+end
+
+local function install_buffer_autocmds(bufnr, generation)
   local group = vim.api.nvim_create_augroup('direct-buffer', { clear = false })
   pcall(vim.api.nvim_clear_autocmds, { group = group, buffer = bufnr })
   vim.api.nvim_create_autocmd('BufWipeout', {
     group = group,
     buffer = bufnr,
-    callback = function()
-      if state_generations[bufnr] ~= generation then return end
-      local function release_state()
-        if state_generations[bufnr] ~= generation then return end
-        state_generations[bufnr] = nil
-        states[bufnr] = nil
-        deleted_guards[bufnr] = nil
-      end
-      local save_wiped = pending.save_wiped(bufnr, release_state)
-      local active_sync_wiped = not save_wiped
-        and pending.active_for_buffer(bufnr, 'sync')
-        and pending.defer_cleanup(bufnr, release_state)
-      if save_wiped or active_sync_wiped then
-        ui.notify(
-          'direct: listing buffer is gone; its save continues in the background. '
-            .. 'The journal will recover an interrupted operation on the next start.',
-          vim.log.levels.WARN
-        )
-        return
-      end
-      local operation = pending_sync[bufnr]
-      if operation then
-        if operation.cancel then operation.cancel() end
-        operation.cleanup()
-      end
-      release_state()
-    end,
+    callback = function() handle_buffer_wipe(bufnr, generation) end,
     desc = 'direct: release listing row state when the buffer is wiped',
   })
   vim.api.nvim_create_autocmd('BufWriteCmd', {
     group = group,
     buffer = bufnr,
-    callback = function(args)
-      vim.api.nvim_set_current_buf(args.buf)
-      if vim.bo[args.buf].modified then
-        if not pending.can_queue_save() then
-          pending.refuse('sync')
-          return
-        end
-        local listing_buffer = M.restore()
-        local completed, result, sync_err, sync_detail = false, nil, nil, nil
-        pending.enqueue_save(args.buf, function(done)
-          if not vim.api.nvim_buf_is_valid(args.buf) then
-            done(nil, 'listing buffer was closed before its queued save could start')
-            return true
-          end
-          vim.api.nvim_buf_call(args.buf, function()
-            local started, start_err = listing_buffer:sync_async(done)
-            if not started then done(nil, start_err) end
-          end)
-          return true
-        end, function(ok, err, detail)
-          completed, result, sync_err, sync_detail = true, ok, err, detail
-        end)
-        while not completed do
-          local _, wait_err = vim.wait(60000, function() return completed end, 10)
-          if wait_err == -2 then
-            ui.notify('direct: stopped waiting for the save; it continues in the background', vim.log.levels.INFO)
-            return
-          end
-        end
-        if result == nil then error(sync_detail or sync_err or 'direct sync refused') end
-      else
-        if pending.refuse('sync') then return end
-        M.restore():list({ reset_undo = true })
-      end
-    end,
+    callback = function(args) handle_buffer_write(args.buf) end,
     desc = 'direct: sync the listing on :write',
   })
   vim.api.nvim_create_autocmd('BufReadCmd', {
@@ -374,6 +364,23 @@ local function set_options(bufnr)
     end,
     desc = 'direct: refresh display marks when insert-mode edits change line count',
   })
+end
+
+local function set_options(bufnr)
+  next_state_generation = next_state_generation + 1
+  local generation = next_state_generation
+  state_generations[bufnr] = generation
+  vim.bo[bufnr].buftype = 'acwrite'
+  vim.bo[bufnr].buflisted = true
+  vim.bo[bufnr].swapfile = false
+  -- Keep a dirty listing available while navigating to another directory even
+  -- when the user's global 'hidden' option is off.
+  vim.bo[bufnr].bufhidden = 'hide'
+  vim.bo[bufnr].filetype = constants.FILETYPE
+  ensure_direct_syntax(bufnr)
+  -- Buffer-local handlers live outside `direct`, so re-sourcing the plugin
+  -- cannot remove them. Clear only this buffer's old handlers before reinstalling.
+  install_buffer_autocmds(bufnr, generation)
   folding.install_mappings(bufnr, M)
   attach_deleted_guard(bufnr)
   capture_deleted_guard_snapshot(bufnr, states[bufnr])

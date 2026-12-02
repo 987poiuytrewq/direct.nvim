@@ -124,10 +124,10 @@ local function update_git_view_indicator(bufnr, state)
   vim.api.nvim_buf_clear_namespace(bufnr, git_view_namespace, 0, -1)
   local label
   if state.view_git_status_only then
-    label = ' Git status'
+    label = ' -- git status'
   elseif state.view_git_diff_only then
     local ref = state.git_diff_snapshot and state.git_diff_snapshot.ref
-    label = ref and (' Git diff: ' .. ref) or ' Git diff'
+    label = ref and (' -- git diff: ' .. ref) or ' -- git diff'
   end
   if label then
     vim.api.nvim_buf_set_extmark(bufnr, git_view_namespace, 0, 0, {

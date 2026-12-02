@@ -155,9 +155,22 @@ H.describe('listing filename highlights', function()
     click_at(click)
     H.assert_buf_eq({ 'sub/', 'other.txt' }, 0, 'clicking the open icon collapses its directory')
 
-    click.screencol = icon.curscol
+    click.screencol = icon.col
     click_at(click)
-    H.assert_buf_eq({ 'sub/', 'other.txt' }, 0, 'clicking the directory name does not toggle it')
+    H.assert_buf_eq({ 'sub/', '  inside.txt', 'other.txt' }, 0, 'clicking the icon expands its directory again')
+
+    click.screencol = icon.col
+    click_at(click)
+    H.assert_buf_eq({ 'sub/', 'other.txt' }, 0, 'clicking the icon collapses its directory again')
+
+    click.screencol = icon.col
+    click_at(click)
+    H.assert_buf_eq({ 'sub/', '  inside.txt', 'other.txt' }, 0, 'clicking the icon again expands its directory')
+
+    click.screencol = icon.curscol
+    click.column = 2
+    click_at(click)
+    H.assert_buf_eq({ 'sub/', '  inside.txt', 'other.txt' }, 0, 'clicking the directory name does not toggle it')
     H.assert_eq(vim.api.nvim_win_get_cursor(winid)[1], 1, 'a non-icon click still moves the cursor to its row')
   end)
 

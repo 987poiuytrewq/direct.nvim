@@ -166,11 +166,6 @@ H.describe('Git branch diff filter', function()
     H.assert_true(vim.tbl_contains(lines, '  added.txt'), 'changed directories expand to changed descendants')
     H.assert_true(vim.tbl_contains(lines, 'rename-new.txt'), 'renamed destinations remain visible')
     H.assert_false(vim.tbl_contains(lines, 'unchanged.txt'), 'unchanged paths are filtered out')
-    local highlights = {}
-    local namespace = vim.api.nvim_get_namespaces()['direct-listing-highlights']
-    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, namespace, 0, -1, { details = true })) do
-      highlights[mark[2]] = mark[4].hl_group
-    end
     local rows = {}
     for row, line in ipairs(lines) do
       rows[line] = row - 1

@@ -153,6 +153,18 @@ H.describe('Git branch diff filter', function()
     local state = buffer._state_for_test(bufnr)
     H.assert_true(state.view_git_diff_only, 'an explicit ref enables diff filtering')
     H.assert_eq(state.git_diff_snapshot.ref, 'main', 'the requested ref is remembered')
+    local view_namespace = vim.api.nvim_get_namespaces()['direct-git-view']
+    local view_marks = vim.api.nvim_buf_get_extmarks(bufnr, view_namespace, 0, 1, { details = true })
+    local indicator = vim.tbl_filter(
+      function(mark) return mark[4].virt_text and mark[4].virt_text[1][1] == ' git diff: main' end,
+      view_marks
+    )
+    H.assert_eq(#indicator, 1, 'Git-diff view has one first-line indicator')
+    H.assert_eq(
+      indicator[1][4].virt_text,
+      { { ' git diff: main', 'Comment' } },
+      'indicator identifies the compared ref'
+    )
     local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
     H.assert_true(vim.tbl_contains(lines, 'modified.txt'), 'committed modifications remain visible')
     H.assert_true(vim.tbl_contains(lines, 'deleted.txt'), 'committed deletions remain visible')
@@ -164,6 +176,15 @@ H.describe('Git branch diff filter', function()
     vim.cmd('DirectGitDiff --ref main --dir ' .. vim.fn.fnameescape(root))
     state = buffer._state_for_test(bufnr)
     H.assert_false(state.view_git_diff_only, 'invoking the same ref again turns the filter off')
+    local remaining_view_marks = vim.api.nvim_buf_get_extmarks(bufnr, view_namespace, 0, -1, { details = true })
+    H.assert_eq(
+      #vim.tbl_filter(
+        function(mark) return mark[4].virt_text and mark[4].virt_text[1][1]:find(' git diff', 1, true) == 1 end,
+        remaining_view_marks
+      ),
+      0,
+      'leaving diff view clears indicator'
+    )
     lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
     H.assert_true(vim.tbl_contains(lines, 'unchanged.txt'), 'the normal listing is restored')
 

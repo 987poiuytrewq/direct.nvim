@@ -172,6 +172,25 @@ H.describe('hidden and Git-ignore filtering', function()
     pcall(vim.cmd, 'DirectToggleGitStatus')
     wait_git_status()
     local filtered = H.buf_lines()
+    local view_marks = vim.api.nvim_buf_get_extmarks(
+      vim.api.nvim_get_current_buf(),
+      vim.api.nvim_get_namespaces()['direct-git-view'],
+      0,
+      -1,
+      { details = true }
+    )
+    local indicator = vim.tbl_filter(
+      function(mark) return mark[4].virt_text and mark[4].virt_text[1][1] == ' git status' end,
+      view_marks
+    )
+    H.assert_eq(#indicator, 1, 'Git-status view has one first-line indicator')
+    H.assert_eq(indicator[1][4].virt_text, { { ' git status', 'Comment' } }, 'indicator labels status view')
+    local symbol_width = vim.api.nvim_strwidth(require('direct.config').options.git.symbols.modified)
+    H.assert_eq(
+      indicator[1][4].virt_text_win_col,
+      vim.api.nvim_win_get_width(0) - (symbol_width * 2 + 2) - vim.api.nvim_strwidth(' git status'),
+      'status label reserves two Git symbols and their spacing'
+    )
     H.assert_true(contains(filtered, 'changed-dir/'), 'changed descendant keeps its directory visible')
     H.assert_true(contains(filtered, 'changed.txt'), 'modified files are included')
     H.assert_true(contains(filtered, 'untracked.txt'), 'untracked files are included')
@@ -184,6 +203,20 @@ H.describe('hidden and Git-ignore filtering', function()
     pcall(vim.cmd, 'DirectToggleGitStatus')
     wait_git_status()
     local restored = H.buf_lines()
+    H.assert_eq(
+      #vim.tbl_filter(
+        function(mark) return mark[4].virt_text and mark[4].virt_text[1][1] == ' git status' end,
+        vim.api.nvim_buf_get_extmarks(
+          vim.api.nvim_get_current_buf(),
+          vim.api.nvim_get_namespaces()['direct-git-view'],
+          0,
+          -1,
+          { details = true }
+        )
+      ),
+      0,
+      'leaving status view removes its indicator'
+    )
     H.assert_true(contains(restored, 'clean.txt'), 'second toggle restores clean entries')
     H.assert_false(contains(restored, '  changed-child.txt'), 'toggling rebuilds the root and collapses old expansions')
 
@@ -1192,8 +1225,8 @@ H.describe('hidden and Git-ignore filtering', function()
     H.mkfile(root, '.gitignore', '*.tmp\n')
     H.mkfile(root, 'hidden.tmp', '')
     init_repo(root)
-    local git = require('direct.git')
-    local restore = H.stub(git, 'ignored_paths', function() return nil, 'forced ls-files failure' end)
+    local git_module = require('direct.git')
+    local restore = H.stub(git_module, 'ignored_paths', function() return nil, 'forced ls-files failure' end)
     H.capture_messages()
     require('direct').list(root)
     restore()

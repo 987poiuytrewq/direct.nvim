@@ -22,6 +22,7 @@ local deleted_guards = buffer_state.deleted_guards
 local state_generations = {}
 local next_state_generation = 0
 local git_status_timeout_notified = {}
+local git_view_namespace = vim.api.nvim_create_namespace('direct-git-view')
 local row_ids_by_row = rows.row_ids_by_row
 local current_row_record = rows.current_row_record
 local refresh_icons = rows.refresh_icons
@@ -117,6 +118,25 @@ refresh_highlights = function(bufnr, state, row_ids)
     end
   end
   highlight.render(bufnr, display_rows, options)
+end
+
+local function update_git_view_indicator(bufnr, state)
+  vim.api.nvim_buf_clear_namespace(bufnr, git_view_namespace, 0, -1)
+  local label
+  if state.view_git_status_only then
+    label = ' Git status'
+  elseif state.view_git_diff_only then
+    local ref = state.git_diff_snapshot and state.git_diff_snapshot.ref
+    label = ref and (' Git diff: ' .. ref) or ' Git diff'
+  end
+  if label then
+    vim.api.nvim_buf_set_extmark(bufnr, git_view_namespace, 0, 0, {
+      virt_text = { { label, 'Comment' } },
+      virt_text_pos = 'right_align',
+      hl_mode = 'combine',
+      priority = 200,
+    })
+  end
 end
 
 -- Refresh Git-only decorations for a loaded direct buffer without changing its
@@ -443,6 +463,7 @@ buffer_state.collapse_single_entry_paths = collapse.collapse_single_entry_paths
 buffer_state.list_hooks = {
   merge_deleted_entries = merge_deleted_entries,
   hide_deleted_expansions = hide_deleted_expansions,
+  update_git_view_indicator = update_git_view_indicator,
   refresh_highlights = refresh_highlights,
   refresh_icons = refresh_icons,
   set_options = set_options,
@@ -576,6 +597,7 @@ local function set_git_status_only(enabled)
   end
   if state.view_git_status_only == enabled then
     if enabled then return require('direct.folding').expand_all(M) end
+    update_git_view_indicator(bufnr, state)
     return true
   end
   local previous = {
@@ -604,6 +626,7 @@ local function set_git_status_only(enabled)
     end
     return nil, err
   end
+  update_git_view_indicator(bufnr, state)
   if enabled then return require('direct.folding').expand_all(M) end
   return listed
 end
@@ -753,6 +776,7 @@ local function set_git_diff_only(ref, include_uncommitted)
     end
     return nil, err
   end
+  update_git_view_indicator(bufnr, state)
   if not turning_off then return folding.expand_all(M) end
   return listed
 end

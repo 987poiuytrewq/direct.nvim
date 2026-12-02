@@ -95,6 +95,7 @@ end
 
 refresh_highlights = function(bufnr, state, row_ids)
   local options = require('direct.config').options
+  local diff_snapshot = state.view_git_diff_only and state.git_diff_snapshot or nil
   local snapshot = display_git_snapshot(state)
   local display_rows = {}
   row_ids = row_ids or row_ids_by_row(bufnr)
@@ -106,12 +107,20 @@ refresh_highlights = function(bufnr, state, row_ids)
       if snapshot then
         status, conflict = git.status_for(snapshot, rec.path)
       end
+      local diff_status
+      if diff_snapshot then diff_status = git.status_for(diff_snapshot, rec.path) end
+      local first_status
+      if diff_status then
+        first_status = highlight.git_diff_highlight(diff_status)
+      elseif snapshot then
+        first_status = git.first_status_for(snapshot, rec.path)
+      end
       display_rows[#display_rows + 1] = {
         row = row,
         depth = rec.depth or 0,
         status = status,
         conflict = conflict,
-        first_status = snapshot and git.first_status_for(snapshot, rec.path) or nil,
+        first_status = first_status,
         deleted_kind = rec.deleted_kind,
       }
     end

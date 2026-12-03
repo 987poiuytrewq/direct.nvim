@@ -579,7 +579,7 @@ file can hide a poorly tested one. Also:
 
 - Only line coverage is measured, so an untested branch of a covered line
   isn't visible. That matters for the many early returns on error paths.
-- Platform code (`platform/posix.lua`, `platform/windows.lua`) is covered only
+- Platform code (`platform/unix.lua`, `platform/windows.lua`) is covered only
   on its own operating system, and each run is measured against the same
   floor, so the floor is a compromise between them.
 - `plugin/` and `ftplugin/` aren't included.
@@ -1006,7 +1006,7 @@ are reported, not raised.
 ### A57 — Filesystems without no-replace renames fail with "Invalid argument" (P2)
 
 **Problem.** Every rename goes through `rename_noreplace` in
-`lua/direct/platform/linux.lua` (around line 48). It calls `renameat2` with
+`lua/direct/platform/unix.lua` (around line 48). It calls `renameat2` with
 `RENAME_NOREPLACE` on Linux and `renamex_np` with `RENAME_EXCL` on macOS,
 through LuaJIT FFI, and fails closed. Failing closed is right, since a plain
 rename could overwrite. But only `EEXIST` and `EXDEV` are given meaning. Every

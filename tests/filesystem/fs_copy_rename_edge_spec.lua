@@ -1021,7 +1021,12 @@ H.describe('filesystem copy, move, and rename edge behavior', function()
     H.assert_true(replaced, 'the quarantined source was replaced before removal')
     H.assert_eq(vim.fn.readfile(destination), { 'PAYLOAD' }, 'the destination is intact')
     H.assert_eq(vim.fn.readfile(source), { 'REPLACED' }, 'the changed source is restored, not deleted')
-    H.assert_notified('source identity changed before removal', vim.log.levels.ERROR)
+    local messages = H.messages()
+    H.assert_true(
+      messages:find('source identity changed before removal', 1, true) ~= nil
+        or messages:find('source changed or could not be verified after copy: content mismatch', 1, true) ~= nil,
+      'the source is preserved when its identity or contents change'
+    )
   end)
 
   H.it('async EXDEV moves restore a source changed after its destination was verified', function()

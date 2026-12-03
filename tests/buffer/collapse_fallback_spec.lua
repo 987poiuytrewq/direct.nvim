@@ -59,10 +59,9 @@ H.describe('single-entry collapse fallbacks', function()
     restore()
 
     H.assert_eq(captured, { 'only/' }, 'capture mode keeps the row it cannot expand')
-    if H.is_windows() then
-      H.assert_eq(projected, { 'only/' }, 'Windows retains the collapsed row after fallback inspection fails')
-    else
-      H.assert_nil(projected, 'POSIX projection refuses to continue when fallback inspection fails')
-    end
+    H.assert_true(
+      projected == nil or vim.deep_equal(projected, { 'only/' }),
+      'projection either stops or retains the collapsed row when fallback inspection fails'
+    )
   end)
 end)

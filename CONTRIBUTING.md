@@ -40,9 +40,9 @@ For coverage, `make coverage` fetches
 `.rocks/` directory, then runs the suite with it:
 
 ```sh
-make coverage          # writes coverage/index.html and coverage/summary.out
-make coverage-check    # fails below 90% total coverage (override with COVERAGE_MIN)
-make coverage-summary  # writes coverage/summary.md
+make coverage          # enforces the per-file/platform policy and writes coverage/summary.md
+make coverage-check    # confirms the LuaCov policy report was generated
+make coverage-summary  # prints the Markdown summary
 ```
 
 On pull requests and pushes to `master`, CI runs the suite with coverage on

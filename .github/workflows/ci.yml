@@ -47,7 +47,9 @@ jobs:
           fi
 
       - name: Test per-file coverage policy
-        run: python3 tests/test_coverage_policy.py
+        run: |
+          python3 tests/test_coverage_policy.py
+          NVIM='nvim' nvim --headless -l tests/run.lua coverage_policy_spec
 
       - name: Install Lua and LuaRocks
         run: |
@@ -111,7 +113,7 @@ jobs:
           COVERAGE_PLATFORM: ${{ runner.os }}
 
       - name: Enforce per-file coverage policy
-        run: python3 scripts/check_coverage.py --platform "${{ runner.os }}"
+        run: make coverage-check
 
       - name: Publish coverage report
         if: always()
@@ -119,8 +121,7 @@ jobs:
         with:
           name: coverage-${{ runner.os }}
           path: |
-            coverage/index.html
-            coverage/summary.out
+            coverage/summary.md
           if-no-files-found: warn
 
   stable:
@@ -159,7 +160,7 @@ jobs:
           COVERAGE_PLATFORM: ${{ runner.os }}-stable
 
       - name: Enforce per-file coverage policy
-        run: python3 scripts/check_coverage.py --platform "${{ runner.os }}-stable"
+        run: make coverage-check
 
       - name: Publish coverage report
         if: always()
@@ -167,8 +168,7 @@ jobs:
         with:
           name: coverage-${{ runner.os }}-stable
           path: |
-            coverage/index.html
-            coverage/summary.out
+            coverage/summary.md
           if-no-files-found: warn
 
   nightly:
@@ -198,12 +198,12 @@ jobs:
         env:
           COVERAGE_PLATFORM: Linux-nightly
 
-      - name: Publish per-file coverage table
+      - name: Publish coverage table
         if: always()
         continue-on-error: true
         run: |
-          if test -s coverage/summary.out; then
-            python3 scripts/check_coverage.py --report-only --platform Linux-nightly
+          if test -s coverage/summary.md; then
+            cat coverage/summary.md
           else
             echo '::warning::No coverage summary was generated for nightly.'
           fi
@@ -218,8 +218,7 @@ jobs:
         with:
           name: coverage-Linux-nightly
           path: |
-            coverage/index.html
-            coverage/summary.out
+            coverage/summary.md
           if-no-files-found: warn
 
   demo:

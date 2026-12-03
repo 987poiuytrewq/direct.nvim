@@ -16,8 +16,6 @@ LUACHECK ?= luacheck
 LUACHECK_MAX_WARNINGS ?= 0
 LUALS ?= lua-language-server
 LUALS_LOGPATH ?= $(CURDIR)/.cache/luals
-COVERAGE_MIN ?= 90
-
 .PHONY: ci test lint coverage coverage-deps coverage-check coverage-summary live-startup e2e demo demo-record demo-gif demo-check listing-benchmark check-nvim
 
 ci:
@@ -71,25 +69,16 @@ coverage-deps:
 
 coverage: check-nvim coverage-deps
 	@mkdir -p coverage
-	@rm -f coverage/luacov.stats.out coverage/index.html coverage/summary.out
+	@rm -f coverage/luacov.stats.out coverage/summary.md
 	NVIM='$(NVIM)' bash tests/run_coverage.sh
 
 coverage-check:
-	@test -s coverage/summary.out || { echo 'Run make coverage before make coverage-check' >&2; exit 1; }
-	@total=$$(sed -n 's/^Total .* \([0-9][0-9]*\.[0-9][0-9]*\)%$$/\1/p' coverage/summary.out | tail -1); \
-	  if [ -z "$$total" ]; then echo 'could not read total coverage from coverage/summary.out' >&2; exit 1; fi; \
-	  awk -v total="$$total" -v minimum='$(COVERAGE_MIN)' 'BEGIN { \
-	    if (total + 0 < minimum + 0) { \
-	      printf "coverage %.2f%% is below the %.2f%% floor\n", total, minimum > "/dev/stderr"; \
-	      exit 1; \
-	    } \
-	    printf "coverage %.2f%% (floor %.2f%%)\n", total, minimum; \
-	  }'
+	@test -s coverage/summary.md || { echo 'Run make coverage before make coverage-check' >&2; exit 1; }
+	@echo 'coverage policy was enforced by the LuaCov reporter'
 
 coverage-summary:
-	@test -s coverage/luacov.stats.out || { echo 'Run make coverage before make coverage-summary' >&2; exit 1; }
-	@{ printf '## Coverage (%s)\n\n```text\n' '$(COVERAGE_PLATFORM)'; cat coverage/summary.out; printf '```\n'; } > coverage/summary.md
-	@if test -n "$$GITHUB_STEP_SUMMARY"; then cat coverage/summary.md >> "$$GITHUB_STEP_SUMMARY"; else cat coverage/summary.md; fi
+	@test -s coverage/summary.md || { echo 'Run make coverage before make coverage-summary' >&2; exit 1; }
+	@cat coverage/summary.md
 
 live-startup:
 	bash tests/live_startup.sh

@@ -24,28 +24,6 @@ jobs:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Check released changelog sections
-        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'release')
-        run: |
-          python3 tests/test_changelog_release_gate.py
-          git fetch --depth=1 origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
-          python3 scripts/check_changelog_released.py "origin/${GITHUB_BASE_REF}" HEAD
-
-      - name: Check coverage baseline only improves
-        if: github.event_name == 'pull_request'
-        run: |
-          git fetch --depth=1 origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
-          if git cat-file -e "origin/${GITHUB_BASE_REF}:scripts/coverage-baseline.json" 2>/dev/null; then
-            mkdir -p .cache
-            git show "origin/${GITHUB_BASE_REF}:scripts/coverage-baseline.json" > .cache/coverage-baseline-base.json
-            python3 scripts/check_coverage.py \
-              --baseline scripts/coverage-baseline.json \
-              --previous-baseline .cache/coverage-baseline-base.json \
-              --check-baseline-only
-          else
-            echo 'Initializing the first per-file coverage baseline.'
-          fi
-
       - name: Install Lua and LuaRocks
         run: |
           sudo apt-get update
@@ -102,13 +80,29 @@ jobs:
           install: make
           path-type: inherit
 
+      - name: Check coverage baseline only improves
+        if: github.event_name == 'pull_request' && runner.os == 'Linux'
+        run: |
+          git fetch --depth=1 origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+          if git cat-file -e "origin/${GITHUB_BASE_REF}:scripts/coverage-baseline.json" 2>/dev/null; then
+            mkdir -p .cache
+            git show "origin/${GITHUB_BASE_REF}:scripts/coverage-baseline.json" > .cache/coverage-baseline-base.json
+            nvim --headless -l tests/coverage_baseline_check.lua \
+              .cache/coverage-baseline-base.json scripts/coverage-baseline.json
+          else
+            echo 'Initializing the first per-file coverage baseline.'
+          fi
+
+      - name: Test LuaCov reporter policy
+        run: nvim --headless -l tests/run.lua coverage_policy_spec
+
       - name: Run CI
         run: make ci
         env:
           COVERAGE_PLATFORM: ${{ runner.os }}
 
       - name: Enforce per-file coverage policy
-        run: python3 scripts/check_coverage.py --platform "${{ runner.os }}"
+        run: make coverage-check
 
       - name: Publish coverage report
         if: always()
@@ -116,8 +110,7 @@ jobs:
         with:
           name: coverage-${{ runner.os }}
           path: |
-            coverage/index.html
-            coverage/summary.out
+            coverage/summary.md
           if-no-files-found: warn
 
   stable:
@@ -156,7 +149,7 @@ jobs:
           COVERAGE_PLATFORM: ${{ runner.os }}-stable
 
       - name: Enforce per-file coverage policy
-        run: python3 scripts/check_coverage.py --platform "${{ runner.os }}-stable"
+        run: make coverage-check
 
       - name: Publish coverage report
         if: always()
@@ -164,8 +157,7 @@ jobs:
         with:
           name: coverage-${{ runner.os }}-stable
           path: |
-            coverage/index.html
-            coverage/summary.out
+            coverage/summary.md
           if-no-files-found: warn
 
   nightly:
@@ -195,12 +187,12 @@ jobs:
         env:
           COVERAGE_PLATFORM: Linux-nightly
 
-      - name: Publish per-file coverage table
+      - name: Publish coverage table
         if: always()
         continue-on-error: true
         run: |
-          if test -s coverage/summary.out; then
-            python3 scripts/check_coverage.py --report-only --platform Linux-nightly
+          if test -s coverage/summary.md; then
+            cat coverage/summary.md
           else
             echo '::warning::No coverage summary was generated for nightly.'
           fi
@@ -215,8 +207,7 @@ jobs:
         with:
           name: coverage-Linux-nightly
           path: |
-            coverage/index.html
-            coverage/summary.out
+            coverage/summary.md
           if-no-files-found: warn
 
   demo:

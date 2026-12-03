@@ -329,8 +329,7 @@ overwriting. `:help direct.nvim-data` explains exactly what is guaranteed.
 
 ### Stability
 
-**direct.nvim is in beta.** Feedback is very welcome: please share what worked
-and what didn't in the
+Feedback is very welcome: please share what worked and what didn't in the
 [feedback issue](https://github.com/987poiuytrewq/direct.nvim/issues/159).
 
 Every change runs through CI on Linux, macOS and Windows, against the minimum

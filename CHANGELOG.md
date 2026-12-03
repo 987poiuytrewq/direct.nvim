@@ -7,9 +7,6 @@ Notable changes to direct.nvim are documented here. Versions follow
 
 ## [0.5.0] - 2026-12-03
 
-> **Beta:** The maintainer pre-release soak was not performed. Please share
-> what worked and what did not in [issue #159](https://github.com/987poiuytrewq/direct.nvim/issues/159).
-
 ### Added
 
 - Add the opt-in `map_mouse_keys` option for Direct's folder-icon and

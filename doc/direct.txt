@@ -1643,8 +1643,7 @@ version's data:
 ==============================================================================
 19. Stability                                           *direct.nvim-stability* *direct.vim-stability*
 
-direct.nvim 0.5.0 is a beta. The maintainer pre-release soak was not performed.
-If you try this release, please share what worked and what did not in the
+Feedback is welcome: please share what worked and what did not in the
 feedback issue:
 https://github.com/987poiuytrewq/direct.nvim/issues/159
 

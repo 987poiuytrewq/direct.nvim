@@ -3,18 +3,6 @@
 -- declaration failures that are difficult to provoke on a healthy host.
 local H = require('tests.support.harness')
 
-local function load_posix_with(fake_ffi)
-  local saved_posix = package.loaded['direct.platform.posix']
-  local saved_ffi = package.loaded['ffi']
-  package.loaded['direct.platform.posix'] = nil
-  package.loaded['ffi'] = fake_ffi
-  local posix = require('direct.platform.posix')
-  return posix, function()
-    package.loaded['direct.platform.posix'] = saved_posix
-    package.loaded['ffi'] = saved_ffi
-  end
-end
-
 local function load_platform_module(name, fake_ffi)
   local module_name = 'direct.platform.' .. name
   local saved_module = package.loaded[module_name]

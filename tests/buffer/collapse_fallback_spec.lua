@@ -44,9 +44,14 @@ H.describe('single-entry collapse fallbacks', function()
     local only = H.mkdir(root, 'only')
     H.mkfile(only, 'visible.txt', { 'content' })
 
-    local buffer = require('direct.buffer.buffer')
+    require('direct.buffer.buffer') -- attaches itself as the listing parent
     local collapse = require('direct.buffer.collapse')
-    local restore = H.stub(buffer, 'read', function() return nil, 'cannot read directory' end)
+    -- collapse resolves the listing reader through the attached parent at call
+    -- time, so stub that table rather than a separately required one: a stale
+    -- module table would let the real read succeed and the refusal never run.
+    local listing_parent = require('direct.buffer.state').list_parent
+    H.assert_true(type(listing_parent) == 'table', 'the listing parent is attached before stubbing its reader')
+    local restore = H.stub(listing_parent, 'read', function() return nil, 'cannot read directory' end)
 
     local captured = collapse.collapse_single_entry_paths(root, { 'only/' }, {
       capture = true,
@@ -59,9 +64,6 @@ H.describe('single-entry collapse fallbacks', function()
     restore()
 
     H.assert_eq(captured, { 'only/' }, 'capture mode keeps the row it cannot expand')
-    H.assert_true(
-      projected == nil or vim.deep_equal(projected, { 'only/' }),
-      'projection either stops or retains the collapsed row when fallback inspection fails'
-    )
+    H.assert_nil(projected, 'projection refuses to continue when fallback inspection fails')
   end)
 end)

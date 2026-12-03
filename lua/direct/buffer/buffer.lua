@@ -271,18 +271,13 @@ local function handle_buffer_wipe(bufnr, generation)
   release_state()
 end
 
-local function handle_buffer_write(bufnr)
-  vim.api.nvim_set_current_buf(bufnr)
-  if not vim.bo[bufnr].modified then
-    if pending.refuse('sync') then return end
-    M.restore():list({ reset_undo = true })
-    return
-  end
-  if not pending.can_queue_save() then
-    pending.refuse('sync')
-    return
-  end
-  local listing_buffer = M.restore()
+local function reload_clean_buffer(bufnr)
+  if pending.refuse('sync') then return true end
+  M.restore():list({ reset_undo = true })
+  return true
+end
+
+local function wait_for_buffer_save(bufnr, listing_buffer)
   local completed, result, sync_err, sync_detail = false, nil, nil, nil
   pending.enqueue_save(bufnr, function(done)
     if not vim.api.nvim_buf_is_valid(bufnr) then
@@ -305,6 +300,16 @@ local function handle_buffer_write(bufnr)
     end
   end
   if result == nil then error(sync_detail or sync_err or 'direct sync refused') end
+end
+
+local function handle_buffer_write(bufnr)
+  vim.api.nvim_set_current_buf(bufnr)
+  if not vim.bo[bufnr].modified then return reload_clean_buffer(bufnr) end
+  if not pending.can_queue_save() then
+    pending.refuse('sync')
+    return
+  end
+  return wait_for_buffer_save(bufnr, M.restore())
 end
 
 local function install_buffer_autocmds(bufnr, generation)

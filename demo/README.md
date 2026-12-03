@@ -83,7 +83,8 @@ the demo uses Neovim's default colour scheme and a plain status line.
 ## Social preview
 
 `social-preview.png` is the repository's social preview: the 1280×640 image
-GitHub shows when the repository is linked. `social-preview.sh` generates it,
+GitHub shows when the repository is linked, and the banner at the top of the
+project README. `social-preview.sh` generates it,
 so it always shows the plugin as it currently looks:
 
 1. It creates the same project and starts Neovim with the same `init.lua`,

@@ -1,17 +1,13 @@
-# direct.nvim
+<img src="demo/social-preview.png" alt="direct.nvim: Edit your filesystem like a text buffer, and undo it after you've saved. A Neovim listing with folders expanded, files renamed, one deleted and one added, and :w typed to apply them.">
 
 [![CI](https://github.com/987poiuytrewq/direct.nvim/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/987poiuytrewq/direct.nvim/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/987poiuytrewq/direct.nvim?include_prereleases&sort=semver)](https://github.com/987poiuytrewq/direct.nvim/releases)
 [![Neovim 0.11.7+](https://img.shields.io/badge/Neovim-0.11.7%2B-57A143?logo=neovim&logoColor=white)](https://neovim.io)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**Edit your filesystem like a text buffer, and undo it after you've saved.**
-
 direct.nvim lists a directory one line per entry. Rename, create, delete and
 move files with ordinary Vim editing, then `:w`. Changed your mind? Press `u`,
 and the files on disk change back, even after you restart Neovim.
-
-<img src="demo/tour.gif" width="684" alt="direct.nvim demo: renaming, creating and deleting files by editing a listing, undoing on disk, opening files and folders, renaming with :s, copying a folder, and staging with Git">
 
 ## Why direct.nvim
 
@@ -31,6 +27,10 @@ and the files on disk change back, even after you restart Neovim.
 - **No dependencies.** Pure Lua. Language servers are told about renames so
   they can update imports. Filetype icons come from mini.icons or
   nvim-web-devicons if you have one.
+
+## See it in action
+
+<img src="demo/tour.gif" width="684" alt="direct.nvim demo: renaming, creating and deleting files by editing a listing, undoing on disk, opening files and folders, renaming with :s, copying a folder, and staging with Git">
 
 ## Try it in 30 seconds
 

@@ -1,4 +1,4 @@
--- Generate LuaCov's compact text summary from the collected coverage statistics.
+-- Generate and enforce the project's Markdown coverage policy report.
 local this_file = debug.getinfo(1, 'S').source:gsub('^@', '')
 local this_abs = vim.fn.fnamemodify(this_file, ':p')
 local tests_dir = vim.fs.dirname(this_abs)

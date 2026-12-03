@@ -163,15 +163,25 @@ local function markdown(result)
   local lines = {
     ('## Lua coverage (%s)'):format(result.platform),
     '',
+    (#result.errors == 0 and '**Policy: PASS**' or '**Policy: FAIL**'),
+    '',
     ('Total: **%.2f%%** (floor %.2f%%; recorded baseline %.2f%%)'):format(
       result.total_coverage,
       result.total_floor,
       result.measured_total
     ),
     '',
-    '| File | Hits | Missed | Coverage | Policy |',
-    '|---|---:|---:|---:|---|',
   }
+  if #result.errors > 0 then
+    lines[#lines + 1] = '### Policy failures'
+    lines[#lines + 1] = ''
+    for _, failure in ipairs(result.errors) do
+      lines[#lines + 1] = ('- %s'):format(failure)
+    end
+    lines[#lines + 1] = ''
+  end
+  lines[#lines + 1] = '| File | Hits | Missed | Coverage | Policy |'
+  lines[#lines + 1] = '|---|---:|---:|---:|---|'
   for _, row in ipairs(result.rows) do
     local path = tostring(row.path):gsub('|', '\\|'):gsub('`', '&#96;')
     local state = row.coverage < result.file_floor and 'below floor' or 'pass'
@@ -247,19 +257,29 @@ function PolicyReporter:run()
     self._result = result
   end
   local md = markdown(result)
-  self:write(md)
+  local written, reporter_write_err = pcall(self.write, self, md)
+  if not written then
+    result.errors[#result.errors + 1] = 'cannot write LuaCov report: ' .. tostring(reporter_write_err)
+  end
   local file, err = io.open(vim.fs.joinpath(self._root, 'coverage/summary.md'), 'wb')
   if file then
-    file:write(md)
-    file:close()
+    local wrote, file_write_err = file:write(md)
+    local closed, close_err = file:close()
+    if not wrote or not closed then
+      result.errors[#result.errors + 1] = 'cannot write coverage Markdown: ' .. tostring(file_write_err or close_err)
+    end
   else
     result.errors[#result.errors + 1] = 'cannot write coverage Markdown: ' .. tostring(err)
   end
   if vim.env.GITHUB_STEP_SUMMARY and vim.env.GITHUB_STEP_SUMMARY ~= '' then
     local summary, summary_err = io.open(vim.env.GITHUB_STEP_SUMMARY, 'ab')
     if summary then
-      summary:write(md)
-      summary:close()
+      local wrote, summary_write_err = summary:write(md)
+      local closed, close_err = summary:close()
+      if not wrote or not closed then
+        result.errors[#result.errors + 1] = 'cannot append GitHub step summary: '
+          .. tostring(summary_write_err or close_err)
+      end
     else
       result.errors[#result.errors + 1] = 'cannot append GitHub step summary: ' .. tostring(summary_err)
     end
@@ -270,8 +290,9 @@ function PolicyReporter:run()
 end
 
 function PolicyReporter:close()
+  local failed = self._result and #self._result.errors > 0
   ReporterBase.close(self)
-  if self._result and #self._result.errors > 0 then os.exit(1) end
+  if failed then os.exit(1) end
 end
 
 M.normalize_path = normalize_path

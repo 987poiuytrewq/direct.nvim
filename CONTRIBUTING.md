@@ -45,8 +45,8 @@ For coverage, `make coverage` fetches
 `.rocks/` directory, then runs the suite with it:
 
 ```sh
-make coverage          # enforces the per-file/platform policy and writes coverage/summary.md
-make coverage-check    # confirms the LuaCov policy report was generated
+make coverage          # enforces policy and writes coverage/summary.md
+make coverage-check    # requires a PASS marker in coverage/summary.md
 make coverage-summary  # prints the Markdown summary
 ```
 

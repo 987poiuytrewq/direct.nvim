@@ -48,17 +48,32 @@ H.describe('LuaCov coverage policy report', function()
       },
       'Linux',
       {
-        ['lua/direct/low.lua'] = { hits = 8, missed = 2 },
-        ['lua/direct/high.lua'] = { hits = 19, missed = 1 },
+        ['lua/direct/low.lua'] = { hits = 19, missed = 1 },
+        ['lua/direct/high.lua'] = { hits = 39, missed = 1 },
       },
       { 'lua/direct/low.lua', 'lua/direct/high.lua' }
     )
     H.assert_nil(err)
     local report = policy.markdown(result)
-    H.assert_true(report:find('Total: **90.00%', 1, true) ~= nil)
-    H.assert_true(report:find('| `lua/direct/low.lua` | 8 | 2 | 80.00% | below floor |', 1, true) ~= nil)
-    H.assert_true(report:find('| `lua/direct/high.lua` | 19 | 1 | 95.00% | pass |', 1, true) ~= nil)
+    H.assert_true(report:find('Total: **96.67%', 1, true) ~= nil)
+    H.assert_true(report:find('| `lua/direct/low.lua` | 19 | 1 | 95.00% | pass |', 1, true) ~= nil)
+    H.assert_true(report:find('| `lua/direct/high.lua` | 39 | 1 | 97.50% | pass |', 1, true) ~= nil)
+    H.assert_true(report:find('**Policy: PASS**', 1, true) ~= nil)
     H.assert_true(report:find('lua/direct/low.lua') < report:find('lua/direct/high.lua'))
+  end)
+
+  H.it('renders policy failures prominently in Markdown', function()
+    local policy = policy_module()
+    local result, err = policy.evaluate({
+      file_floor = 90,
+      platforms = { Linux = { total_floor = 95, measured_total = 98 } },
+    }, 'Linux', { ['lua/direct/a.lua'] = { hits = 8, missed = 2 } }, { 'lua/direct/a.lua' })
+    H.assert_nil(err)
+    local report = policy.markdown(result)
+    H.assert_true(report:find('**Policy: FAIL**', 1, true) ~= nil)
+    H.assert_true(report:find('### Policy failures', 1, true) ~= nil)
+    H.assert_true(report:find('lua/direct/a.lua: 80.00% is below the 90.00% floor', 1, true) ~= nil)
+    H.assert_true(report:find('total coverage 80.00% is below the 95.00% platform floor', 1, true) ~= nil)
   end)
 
   H.it('counts never-loaded tracked modules as zero and excludes other platforms', function()

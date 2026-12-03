@@ -43,7 +43,11 @@ coverage: check-nvim coverage-deps
 
 coverage-check:
 	@test -s coverage/summary.md || { echo 'Run make coverage before make coverage-check' >&2; exit 1; }
-	@echo 'coverage policy was enforced by the LuaCov reporter'
+	@grep -Fq '**Policy: PASS**' coverage/summary.md || { \
+	  echo 'coverage policy failed or the report is incomplete; inspect coverage/summary.md' >&2; \
+	  exit 1; \
+	}
+	@echo 'coverage policy passed in the LuaCov reporter'
 
 coverage-summary:
 	@test -s coverage/summary.md || { echo 'Run make coverage before make coverage-summary' >&2; exit 1; }

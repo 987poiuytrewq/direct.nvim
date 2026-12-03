@@ -172,6 +172,42 @@ class CoveragePolicyTests(unittest.TestCase):
         self.assertTrue(any("total floor decreased" in error for error in errors))
         self.assertTrue(any("coverage source root was removed: plugin" in error for error in errors))
 
+    def test_baseline_transition_allows_removing_a_profile_its_os_still_has(self):
+        def baseline(*platforms):
+            return {
+                "file_floor": 90,
+                "source_roots": ["lua/direct"],
+                "platforms": {
+                    platform: {"total_floor": 87.5, "allowlist": {}} for platform in platforms
+                },
+            }
+
+        previous = baseline("Linux", "macOS", "macOS-stable", "Windows", "Windows-stable")
+        current = baseline("Linux", "macOS-stable", "Windows-stable")
+        self.assertEqual(check_baseline_transition(previous, current), [])
+
+    def test_baseline_transition_rejects_removing_an_os_last_profile(self):
+        def baseline(*platforms):
+            return {
+                "file_floor": 90,
+                "source_roots": ["lua/direct"],
+                "platforms": {
+                    platform: {"total_floor": 87.5, "allowlist": {}} for platform in platforms
+                },
+            }
+
+        previous = baseline("Linux", "macOS", "macOS-stable")
+        current = baseline("Linux")
+        errors = check_baseline_transition(previous, current)
+        self.assertEqual(
+            errors,
+            [
+                "coverage baseline removed platform profile 'macOS', the last profile for 'macOS'",
+                "coverage baseline removed platform profile 'macOS-stable', "
+                "the last profile for 'macOS'",
+            ],
+        )
+
     def test_platform_applicability_excludes_only_other_os_module(self):
         sources = [
             "lua/direct/platform/linux.lua",

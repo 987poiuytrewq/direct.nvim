@@ -123,6 +123,11 @@ def applicable_report_files(
     return {path: row for path, row in files.items() if path in applicable}
 
 
+def platform_os(platform: str) -> str:
+    """Return the OS a profile name covers: "macOS-stable" covers "macOS"."""
+    return platform.split("-", 1)[0]
+
+
 def check_baseline_transition(
     previous: dict[str, Any],
     current: dict[str, Any],
@@ -149,8 +154,16 @@ def check_baseline_transition(
     if not isinstance(previous_platforms, dict) or not isinstance(current_platforms, dict):
         return errors + ["coverage baseline platforms must be objects"]
 
+    # A profile may be retired when CI stops running that job, as long as the
+    # same OS keeps another profile: its OS-specific modules then still have a
+    # floor. Removing an OS's last profile would drop that enforcement.
+    current_os = {platform_os(platform) for platform in current_platforms}
     for platform in sorted(set(previous_platforms) - set(current_platforms)):
-        errors.append(f"coverage baseline removed platform profile {platform!r}")
+        if platform_os(platform) not in current_os:
+            errors.append(
+                f"coverage baseline removed platform profile {platform!r}, "
+                f"the last profile for {platform_os(platform)!r}"
+            )
     for platform in sorted(set(current_platforms) - set(previous_platforms)):
         errors.append(f"coverage baseline added platform profile {platform!r}")
 

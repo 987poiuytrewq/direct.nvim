@@ -51,8 +51,9 @@
 
   <rect x="552" y="50" width="738" height="660" fill="url(#shadow)"/>
 
-  <!-- The tour GIF is 1368x1176; the window keeps its shape. -->
-  <image x="642" y="80" width="558" height="480" preserveAspectRatio="none"
+  <!-- The window matches the tour GIF's shape (1368x1176), so the frame fills
+       it; it is only ever scaled down, never stretched. -->
+  <image x="642" y="80" width="558" height="480"
          xlink:href="frame.png" clip-path="url(#window)"/>
   <rect x="643" y="81" width="556" height="478" rx="14"
         fill="none" stroke="#7aa2f7" stroke-opacity="0.35" stroke-width="2"/>

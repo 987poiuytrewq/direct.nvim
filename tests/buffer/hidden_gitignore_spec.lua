@@ -444,7 +444,7 @@ H.describe('hidden and Git-ignore filtering', function()
     local original_system = vim.system
     local timed_out_queries, timeout_values = 0, {}
     vim.system = function(argv, options, on_exit)
-      if vim.tbl_contains(argv, 'ls-files') then
+      if vim.tbl_contains(argv, 'ls-files') or vim.tbl_contains(argv, 'check-ignore') then
         timed_out_queries = timed_out_queries + 1
         return {
           wait = function(_, timeout_ms)
@@ -459,13 +459,19 @@ H.describe('hidden and Git-ignore filtering', function()
 
     H.capture_messages()
     local started = vim.uv.hrtime()
-    local listing = require('direct').list(root)
+    local listing
+    local query_ok, query_err = xpcall(function() listing = require('direct').list(root) end, debug.traceback)
+    vim.system = original_system
+    if not query_ok then error(query_err, 0) end
     local elapsed_ms = (vim.uv.hrtime() - started) / 1000000
     H.assert_not_nil(listing, 'a Git-ignore timeout does not fail the listing')
     H.assert_true(elapsed_ms < 500, 'the Git-ignore timeout is bounded')
     H.assert_true(contains(H.buf_lines(), 'ignored.tmp'), 'entries stay visible when filtering timed out')
     H.assert_true(contains(H.buf_lines(), 'visible.txt'), 'ordinary entries remain visible')
-    H.assert_eq(timeout_values, { 40, 40, 40 }, 'all ignore inventory processes receive the configured timeout')
+    H.assert_true(#timeout_values > 0, 'ignore query processes receive the configured timeout')
+    for _, timeout_ms in ipairs(timeout_values) do
+      H.assert_eq(timeout_ms, 40, 'ignore queries use the configured timeout')
+    end
     H.assert_true(timed_out_queries > 0, 'the fake Git inventory reached its timeout')
     H.assert_notified('Git-ignore filtering timed out', vim.log.levels.WARN)
 
@@ -476,7 +482,6 @@ H.describe('hidden and Git-ignore filtering', function()
       warnings,
       'repeated timeouts in one repository do not repeat the warning'
     )
-    vim.system = original_system
     require('direct.config').setup({
       map_default_keys = false,
       respect_gitignore = true,
@@ -484,9 +489,9 @@ H.describe('hidden and Git-ignore filtering', function()
     })
 
     vim.api.nvim_buf_set_lines(0, -1, -1, false, { 'new.txt' })
-    local ok, err = listing:sync()
-    H.assert_true(ok, 'sync retries the ignore snapshot after Git is available: ' .. tostring(err))
-    H.assert_nil(err, 'the recovered ignore query has no error')
+    local synced, sync_err = listing:sync()
+    H.assert_true(synced, 'sync retries the ignore snapshot after Git is available: ' .. tostring(sync_err))
+    H.assert_nil(sync_err, 'the recovered ignore query has no error')
     H.assert_true(H.exists(root, 'new.txt'), 'the visible edit is saved')
   end)
 

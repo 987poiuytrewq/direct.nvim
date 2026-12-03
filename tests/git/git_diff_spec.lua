@@ -145,7 +145,13 @@ H.describe('Git branch diff filter', function()
   H.it('toggles the current listing filter on and off, including deleted paths', function()
     local sb = H.sandbox()
     local root = make_repo(sb)
+    require('direct.config').setup({ map_default_keys = false, git = { enabled = true } })
     local buffer = require('direct.buffer.buffer')
+    local old_render = require('direct.highlight').render
+    require('direct.highlight').render = function(bufnr, display_rows, options)
+      vim.g.direct_diff_test_rows = display_rows
+      return old_render(bufnr, display_rows, options)
+    end
     buffer.list(root)
     local bufnr = vim.api.nvim_get_current_buf()
 
@@ -172,7 +178,34 @@ H.describe('Git branch diff filter', function()
     H.assert_true(vim.tbl_contains(lines, '  added.txt'), 'changed directories expand to changed descendants')
     H.assert_true(vim.tbl_contains(lines, 'rename-new.txt'), 'renamed destinations remain visible')
     H.assert_false(vim.tbl_contains(lines, 'unchanged.txt'), 'unchanged paths are filtered out')
-
+    local rows = {}
+    for row, line in ipairs(lines) do
+      rows[line] = row - 1
+    end
+    local status_by_row = {}
+    for _, item in ipairs(vim.g.direct_diff_test_rows or {}) do
+      status_by_row[item.row] = item.first_status
+    end
+    H.assert_eq(
+      status_by_row[rows['modified.txt']],
+      'DirectGitModified',
+      'diff-modified entries use the modified highlight'
+    )
+    H.assert_eq(
+      status_by_row[rows['deleted.txt']],
+      'DirectGitDeleted',
+      'diff-deleted entries use the deleted highlight'
+    )
+    H.assert_eq(
+      status_by_row[rows['nested/']],
+      'DirectGitAdded',
+      'parent directories inherit the aggregated diff status'
+    )
+    H.assert_eq(
+      status_by_row[rows['rename-new.txt']],
+      'DirectGitRenamed',
+      'diff-renamed entries use the renamed highlight'
+    )
     vim.cmd('DirectGitDiff --ref main --dir ' .. vim.fn.fnameescape(root))
     state = buffer._state_for_test(bufnr)
     H.assert_false(state.view_git_diff_only, 'invoking the same ref again turns the filter off')

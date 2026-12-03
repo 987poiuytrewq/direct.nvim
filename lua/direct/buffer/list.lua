@@ -556,6 +556,7 @@ function M.list_buffer(self, options)
     return nil, seterr
   end
   states[bufnr] = state
+  hook('update_git_view_indicator')(bufnr, state)
   set_git_timeout_indicator(bufnr, state)
   vim.b[bufnr].direct_text_undo_mode = false
   for row, item in ipairs(rendered) do

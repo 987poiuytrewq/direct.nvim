@@ -172,6 +172,25 @@ H.describe('hidden and Git-ignore filtering', function()
     pcall(vim.cmd, 'DirectToggleGitStatus')
     wait_git_status()
     local filtered = H.buf_lines()
+    local view_marks = vim.api.nvim_buf_get_extmarks(
+      vim.api.nvim_get_current_buf(),
+      vim.api.nvim_get_namespaces()['direct-git-view'],
+      0,
+      -1,
+      { details = true }
+    )
+    local indicator = vim.tbl_filter(
+      function(mark) return mark[4].virt_text and mark[4].virt_text[1][1] == ' git status' end,
+      view_marks
+    )
+    H.assert_eq(#indicator, 1, 'Git-status view has one first-line indicator')
+    H.assert_eq(indicator[1][4].virt_text, { { ' git status', 'Comment' } }, 'indicator labels status view')
+    local symbol_width = vim.api.nvim_strwidth(require('direct.config').options.git.symbols.modified)
+    H.assert_eq(
+      indicator[1][4].virt_text_win_col,
+      vim.api.nvim_win_get_width(0) - (symbol_width * 2 + 2) - vim.api.nvim_strwidth(' git status'),
+      'status label reserves two Git symbols and their spacing'
+    )
     H.assert_true(contains(filtered, 'changed-dir/'), 'changed descendant keeps its directory visible')
     H.assert_true(contains(filtered, 'changed.txt'), 'modified files are included')
     H.assert_true(contains(filtered, 'untracked.txt'), 'untracked files are included')
@@ -184,6 +203,20 @@ H.describe('hidden and Git-ignore filtering', function()
     pcall(vim.cmd, 'DirectToggleGitStatus')
     wait_git_status()
     local restored = H.buf_lines()
+    H.assert_eq(
+      #vim.tbl_filter(
+        function(mark) return mark[4].virt_text and mark[4].virt_text[1][1] == ' git status' end,
+        vim.api.nvim_buf_get_extmarks(
+          vim.api.nvim_get_current_buf(),
+          vim.api.nvim_get_namespaces()['direct-git-view'],
+          0,
+          -1,
+          { details = true }
+        )
+      ),
+      0,
+      'leaving status view removes its indicator'
+    )
     H.assert_true(contains(restored, 'clean.txt'), 'second toggle restores clean entries')
     H.assert_false(contains(restored, '  changed-child.txt'), 'toggling rebuilds the root and collapses old expansions')
 
@@ -1202,10 +1235,52 @@ H.describe('hidden and Git-ignore filtering', function()
     H.capture_messages()
     require('direct').list(root)
     restore()
-    H.assert_notified('forced ls-files failure', vim.log.levels.ERROR)
-    H.assert_false(
-      contains(H.buf_lines(), 'hidden.tmp'),
-      'failed listing does not replace the previous buffer with unverifiable rows'
-    )
+    H.assert_true(contains(H.buf_lines(), 'hidden.tmp'), 'failed Git filtering falls back to an unfiltered listing')
+  end)
+
+  H.it('falls back to an unfiltered listing when Git-ignore queries fail', function()
+    require('direct.config').setup({
+      map_default_keys = false,
+      respect_gitignore = true,
+      git = { enabled = false, ignore_timeout_ms = 40 },
+    })
+    local sb = H.sandbox()
+    local root = H.mkdir(sb.root, 'failed-ignore-repo')
+    H.mkfile(root, '.gitignore', '*.tmp\n')
+    H.mkfile(root, 'ignored.tmp', 'preserve')
+    H.mkfile(root, 'visible.txt', 'visible')
+    init_repo(root)
+
+    local original_system = vim.system
+    local failed_queries = 0
+    vim.system = function(argv, options, on_exit)
+      if vim.tbl_contains(argv, 'ls-files') then
+        failed_queries = failed_queries + 1
+        return {
+          wait = function()
+            return {
+              code = 128,
+              signal = 0,
+              stdout = '',
+              stderr = 'git ls-files: internal error - directory entry not superset of prefix',
+            }
+          end,
+          kill = function() return true end,
+        }
+      end
+      return original_system(argv, options, on_exit)
+    end
+
+    H.capture_messages()
+    local listing = require('direct').list(root)
+    vim.system = original_system
+
+    H.assert_not_nil(listing, 'a Git-ignore query error does not fail the listing')
+    H.assert_true(failed_queries > 0, 'the fake Git inventory was queried')
+    H.assert_true(contains(H.buf_lines(), 'ignored.tmp'), 'entries stay visible when filtering fails')
+    H.assert_true(contains(H.buf_lines(), 'visible.txt'), 'ordinary entries remain visible')
+    H.assert_false(vim.b.direct_gitignore_timed_out, 'ordinary query errors do not set the timeout indicator')
+    H.assert_nil(vim.b.direct_gitignore_unfiltered, 'ordinary query errors have no UI indicator')
+    H.assert_eq(H.messages(), '', 'ordinary query errors do not notify')
   end)
 end)

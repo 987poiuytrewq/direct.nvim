@@ -136,9 +136,13 @@ function M._handle_mouse_click(buffer, mouse)
   if rec and context.is_directory(rec) and require('direct.config').options.show_folder_icons == true then
     local text_col = (rec.depth or 0) * require('direct.config').options.indent_size + 1
     local ok, icon_pos = pcall(vim.fn.screenpos, winid, mouse.line, text_col)
-    if ok and icon_pos and icon_pos.row == mouse.screenrow and icon_pos.col and icon_pos.curscol then
-      -- The icon slot appends one alignment space after the glyph.
-      local glyph_width = icon_pos.curscol - icon_pos.col - 1
+    if ok and icon_pos and icon_pos.row == mouse.screenrow and icon_pos.col then
+      -- Inline virtual text shifts the filename's cursor column past the icon
+      -- slot. Use that offset when it exceeds the icon's own display width,
+      -- otherwise fall back to the glyph width (some Neovim versions report
+      -- the virtual-text cursor column at the glyph itself).
+      local glyph_width = icon_pos.curscol and icon_pos.curscol - icon_pos.col - 1 or 0
+      if glyph_width <= 0 then glyph_width = vim.fn.strdisplaywidth(require('direct.config').options.icons.folder) end
       is_icon_click = glyph_width > 0
         and mouse.screencol >= icon_pos.col
         and mouse.screencol < icon_pos.col + glyph_width

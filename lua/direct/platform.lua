@@ -1,7 +1,15 @@
 -- Platform adapter selected once at startup. OS-specific behavior lives in
--- platform/windows.lua and platform/unix.lua; feature modules use this contract.
-local windows = vim.uv.os_uname().sysname == 'Windows_NT'
-local implementation = require(windows and 'direct.platform.windows' or 'direct.platform.unix')
+-- platform/windows.lua and platform/posix.lua; the latter delegates
+-- OS-specific operations to platform/linux.lua or platform/darwin.lua.
+-- Feature modules use this shared contract.
+local sysname = vim.uv.os_uname().sysname
+local windows = sysname == 'Windows_NT'
+local implementation
+if windows then
+  implementation = require('direct.platform.windows')
+else
+  implementation = require('direct.platform.posix')
+end
 
 implementation.is_windows = windows
 implementation.separator = package.config:sub(1, 1)

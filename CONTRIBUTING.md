@@ -26,8 +26,13 @@ The font is only needed for the demo GIF, which renders the file icons with it.
 The tests run in Neovim's embedded Lua and need only Neovim 0.11.7 or later:
 
 ```sh
+make lint
 make test
 ```
+
+`make lint` checks Lua with Luacheck and StyLua, then checks source errors with
+LuaLS. Install those three tools locally if you want to run the same quality
+checks as CI.
 
 The real-process end-to-end check also requires Python 3.9 or later:
 
@@ -41,7 +46,7 @@ For coverage, `make coverage` fetches
 
 ```sh
 make coverage          # writes coverage/index.html and coverage/summary.out
-make coverage-check    # fails below 86% total coverage (override with COVERAGE_MIN)
+make coverage-check    # fails below 90% total coverage (override with COVERAGE_MIN)
 make coverage-summary  # writes coverage/summary.md
 ```
 
@@ -50,6 +55,8 @@ Linux, macOS and Windows against Neovim 0.11.7, rejects coverage below the
 floor, checks the full Lua tree with Luacheck, StyLua and LuaLS, tests latest
 stable Neovim on all three platforms and nightly Neovim on Linux, and checks
 the demo tour and real-process end-to-end scenarios.
+
+`make ci` runs linting, coverage, startup checks, and end-to-end tests locally.
 
 ## Release checklist
 

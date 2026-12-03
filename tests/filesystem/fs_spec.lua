@@ -9,7 +9,7 @@
 local H = require('tests.support.harness')
 local fs = require('direct.fs')
 local platform = require('direct.platform')
-local unix_platform = not H.is_windows() and require('direct.platform.unix') or nil
+local posix_platform = not H.is_windows() and require('direct.platform.posix') or nil
 
 H.describe('fs', function()
   H.it('operations return true or nil, err and never raise; predicates are booleans', function()
@@ -641,16 +641,16 @@ H.describe('fs', function()
     if not H.is_windows() then
       for _, case in ipairs(errno_cases) do
         H.assert_true(
-          unix_platform.is_unsupported_rename_errno(case[2], case[1]),
+          posix_platform.is_unsupported_rename_errno(case[2], case[1]),
           string.format('errno %d is recognized on %s', case[2], case[1])
         )
       end
       H.assert_false(
-        unix_platform.is_unsupported_rename_errno(13, 'Linux'),
+        posix_platform.is_unsupported_rename_errno(13, 'Linux'),
         'unrelated permission errors are not classified as unsupported'
       )
       local bsd_ok, bsd_err, bsd_code =
-        unix_platform.rename_noreplace('/unused/source', '/unused/destination', 'FreeBSD')
+        posix_platform.rename_noreplace('/unused/source', '/unused/destination', 'FreeBSD')
       H.assert_nil(bsd_ok, 'BSD does not guess at a safe rename primitive')
       H.assert_eq(bsd_code, 'ENOREPLACE', 'BSD is classified as unsupported')
       H.assert_true(tostring(bsd_err):find('unavailable on FreeBSD', 1, true) ~= nil, tostring(bsd_err))

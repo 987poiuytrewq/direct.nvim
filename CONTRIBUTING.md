@@ -85,7 +85,7 @@ recording it and checks the result. See [`demo/README.md`](demo/README.md) for
 details.
 
 `make social-preview` regenerates `demo/social-preview.png`, the image GitHub
-shows when the repository is linked, and `demo/social-preview@2x.png`, the
+shows when the repository is linked, and `demo/readme-banner.png`, the
 README's banner. It runs the demo's Neovim setup on the
 same project, so re-run it after a visible UI change and commit the result.
 It also needs ImageMagick 7. Upload the new image in the repository's

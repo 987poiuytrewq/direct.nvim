@@ -18,8 +18,10 @@ AGG=${AGG:-agg}
 MAGICK=${MAGICK:-magick}
 PLUGIN_DIR=${PLUGIN_DIR:-"$SCRIPT_DIR/.plugins"}
 OUTPUT=${OUTPUT:-"$SCRIPT_DIR/social-preview.png"}
-# The same card at twice the size, for the README.
-OUTPUT_2X=${OUTPUT_2X:-"$SCRIPT_DIR/social-preview@2x.png"}
+# The README banner: the card at twice the size, cropped to BANNER_PAD
+# pixels around its content, since the README needs no room for cropping.
+OUTPUT_BANNER=${OUTPUT_BANNER:-"$SCRIPT_DIR/readme-banner.png"}
+BANNER_PAD=${BANNER_PAD:-32}
 
 # Everything that changes the picture. The font must be a Nerd Font, so the
 # icons render: PREVIEW_FONT is the family agg looks up, and the two files
@@ -60,10 +62,11 @@ usage() {
   cat <<'EOF'
 Usage: social-preview.sh [--check]
 
-Writes demo/social-preview.png and, at twice the size for the README,
-demo/social-preview@2x.png (set OUTPUT and OUTPUT_2X to write elsewhere). Needs Neovim,
-Git, asciinema 3, agg, ImageMagick 7 and a Nerd Font; see the variables at the
-top of this script for everything that changes the picture.
+Writes demo/social-preview.png and, cropped and at twice the size for the
+README, demo/readme-banner.png (set OUTPUT and OUTPUT_BANNER to write
+elsewhere). Needs Neovim, Git, asciinema 3, agg, ImageMagick 7 and a Nerd
+Font; see the variables at the top of this script for everything that changes
+the picture.
 
 Options:
   --check   play the scene headless, press Enter on the :w, and check that
@@ -107,7 +110,7 @@ font_stem=${PREVIEW_FONT// /}
 source "$SCRIPT_DIR/lib.sh"
 [[ "$PLUGIN_DIR" == /* ]] || PLUGIN_DIR="$PWD/$PLUGIN_DIR"
 [[ "$OUTPUT" == /* ]] || OUTPUT="$PWD/$OUTPUT"
-[[ "$OUTPUT_2X" == /* ]] || OUTPUT_2X="$PWD/$OUTPUT_2X"
+[[ "$OUTPUT_BANNER" == /* ]] || OUTPUT_BANNER="$PWD/$OUTPUT_BANNER"
 install_plugins
 
 sandbox=$(mktemp -d "${TMPDIR:-/tmp}/direct-preview.XXXXXX")
@@ -209,6 +212,12 @@ compose_card() {
     +swap -background none -layers merge +repage "$tmp-shadow.png"
   # The shadow grows the image by twice its blur on each side, less its drop.
   local shadow_x=$((win_x - 2 * blur)) shadow_y=$((win_y - 2 * blur + drop))
+  # Where the content ends, for the README crop: the text starts at the left
+  # margin and the title's top sits about 100px down; the window sets the rest.
+  CONTENT_LEFT=$margin
+  CONTENT_TOP=$((win_y < 100 * s ? win_y : 100 * s))
+  CONTENT_RIGHT=$((win_x + ww))
+  CONTENT_BOTTOM=$((win_y + wh))
 
   local args=(
     -size "${width}x${height}" "gradient:${BG_TOP}-${BG_BOTTOM}"
@@ -265,4 +274,21 @@ compose_card 1 "$OUTPUT"
 # GitHub refuses a social preview of 1 MB or more.
 bytes=$("$MAGICK" identify -format '%B' "$OUTPUT")
 ((bytes < 1000000)) || die "$OUTPUT is $bytes bytes; GitHub's limit is 1 MB"
-compose_card 2 "$OUTPUT_2X"
+compose_card 2 "$sandbox/card@2x.png"
+pad=$((BANNER_PAD * 2))
+crop_x=$((CONTENT_LEFT - pad))
+crop_y=$((CONTENT_TOP - pad))
+crop_w=$((CONTENT_RIGHT + pad - crop_x))
+crop_h=$((CONTENT_BOTTOM + pad - crop_y))
+# Even sizes, so the README's half-size width is a whole number of pixels.
+crop_w=$((crop_w + crop_w % 2))
+crop_h=$((crop_h + crop_h % 2))
+"$MAGICK" "$sandbox/card@2x.png" -crop "${crop_w}x${crop_h}+${crop_x}+${crop_y}" +repage \
+  -strip -define png:compression-level=9 "PNG24:$OUTPUT_BANNER"
+echo "Wrote $OUTPUT_BANNER (${crop_w}x${crop_h}, shown at half size in the README)"
+# The README shows the banner at half its width: keep that in step.
+readme_width=$(sed -n 's/.*readme-banner\.png" width="\([0-9]*\)".*/\1/p' "$REPO_ROOT/README.md")
+if [[ -n "$readme_width" && "$readme_width" != "$((crop_w / 2))" ]]; then
+  echo "social-preview: README.md shows readme-banner.png at width=\"$readme_width\";" \
+    "set it to \"$((crop_w / 2))\", half the banner's width" >&2
+fi

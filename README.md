@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="demo/social-preview@2x.png" width="1280" alt="direct.nvim: Edit your filesystem like a text buffer, and undo it after you've saved. A Neovim listing with folders expanded, files renamed, one deleted and one added, and :w typed to apply them.">
+  <img src="demo/readme-banner.png" width="1164" alt="direct.nvim: Edit your filesystem like a text buffer, and undo it after you've saved. A Neovim listing with folders expanded, files renamed, one deleted and one added, and :w typed to apply them.">
 </p>
 
 <p align="center">

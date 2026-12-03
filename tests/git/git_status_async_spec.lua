@@ -8,6 +8,7 @@ local function git(root, ...)
   end
   local result = vim.system(args, { text = true }):wait()
   if result.code ~= 0 then error(result.stderr) end
+  return (result.stdout or ''):gsub('[\r\n]+$', '')
 end
 
 local function init_repo(root)
@@ -34,19 +35,23 @@ H.describe('asynchronous Git status', function()
     local sb = H.sandbox()
     local root = H.mkdir(sb.root, 'repo')
     init_repo(root)
-    require('direct.config').setup({ git = { timeout_ms = 500 } })
+    local toplevel = git(root, 'rev-parse', '--show-toplevel')
+    -- Every Git process is fake, so the short deadline below only ever applies
+    -- to the hung status: repository discovery answers at once, and the
+    -- listing itself runs no Git-ignore queries. A real Git process could
+    -- outlive the deadline before status starts on a slow runner.
+    require('direct.config').setup({ respect_gitignore = false, git = { timeout_ms = 50 } })
 
+    local canonical = require('direct.paths').canonical
     local real_system = vim.system
-    local status_started, status_calls, kill_calls = false, 0, 0
-    vim.system = function(argv, options, on_exit)
-      local is_status = false
-      for _, arg in ipairs(argv) do
-        if arg == 'status' then
-          is_status = true
-          break
-        end
-      end
-      if is_status then
+    local status_started, status_calls, kill_calls, unexpected = false, 0, 0, {}
+    H.stub(vim, 'system', function(argv, options, on_exit)
+      if argv[1] ~= 'git' then return real_system(argv, options, on_exit) end
+      local directory = argv[(vim.fn.index(argv, '-C') + 1) + 1]
+      if vim.tbl_contains(argv, 'status') then
+        -- A read that an earlier spec started before this stub can reach
+        -- status here too; it hangs like ours but is not counted.
+        if canonical(directory) ~= canonical(toplevel) then return { kill = function() return true end } end
         status_started = true
         status_calls = status_calls + 1
         return {
@@ -56,18 +61,22 @@ H.describe('asynchronous Git status', function()
           end,
         }
       end
-      return real_system(argv, options, on_exit)
-    end
+      if vim.tbl_contains(argv, '--show-toplevel') then
+        local result = directory == root and { code = 0, stdout = toplevel .. '\n', stderr = '' }
+          or { code = 128, stdout = '', stderr = 'fatal: not a git repository' }
+        result.signal = 0
+        vim.schedule(function() on_exit(result) end)
+      else
+        unexpected[#unexpected + 1] = table.concat(argv, ' ')
+        vim.schedule(function() on_exit({ code = 128, signal = 0, stdout = '', stderr = 'unexpected Git command' }) end)
+      end
+      return { kill = function() return true end }
+    end)
 
     H.capture_messages()
-    local started = vim.uv.hrtime()
     local listing = require('direct').list(root)
-    local elapsed_ms = (vim.uv.hrtime() - started) / 1000000
     H.assert_not_nil(listing, 'listing succeeds while Git status is unresolved')
-    H.assert_true(
-      elapsed_ms < 500,
-      string.format('listing returned before the 500ms status timeout (%.1fms)', elapsed_ms)
-    )
+    H.assert_eq(kill_calls, 0, 'the listing returns without waiting for the status timeout')
     H.assert_true(vim.tbl_contains(H.buf_lines(), 'tracked.txt'), 'ordinary entries render immediately')
 
     H.assert_true(
@@ -79,11 +88,12 @@ H.describe('asynchronous Git status', function()
 
     require('direct.buffer.buffer').refresh_git_status()
     H.assert_true(
-      vim.wait(1000, function() return kill_calls == 2 end),
+      vim.wait(2000, function() return kill_calls == 2 end),
       'a second status request also reaches its timeout'
     )
     H.assert_eq(message_count(H.messages(), 'Git status unavailable'), 1, 'a later timeout does not repeat the warning')
-    vim.system = real_system
+    H.assert_eq(status_calls, 2, 'each status request starts one Git status process')
+    H.assert_eq(unexpected, {}, 'only repository discovery and status run Git')
   end)
   H.it('keeps the previous Git colours while a refresh is pending', function()
     pcall(vim.cmd, '%bwipeout!')

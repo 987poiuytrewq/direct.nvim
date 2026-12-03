@@ -16,8 +16,13 @@ H.describe('register: yank validation', function()
     H.assert_nil(ok)
     H.assert_true(tostring(err):find('cannot yank:', 1, true) ~= nil, tostring(err))
 
-    local tabbed = H.mkfile(sb.root, 'bad\tname.txt', { 'tabbed' })
+    local restore_reason = H.stub(reg.action, 'entry_name_reason', function(name)
+      if name == 'valid-name.txt' then return 'contains a tab' end
+      return nil
+    end)
+    local tabbed = H.mkfile(sb.root, 'valid-name.txt', { 'tabbed' })
     ok, err = reg.yank({ tabbed })
+    restore_reason()
     H.assert_nil(ok)
     H.assert_true(tostring(err):find('cannot yank:', 1, true) ~= nil, tostring(err))
   end)
@@ -56,8 +61,13 @@ H.describe('register: async yank validation', function()
     H.assert_nil(ok)
     H.assert_true(tostring(err):find('cannot yank:', 1, true) ~= nil, tostring(err))
 
-    local tabbed = H.mkfile(sb.root, 'bad\tname.txt', { 'tabbed' })
+    local restore_reason = H.stub(reg.action, 'entry_name_reason', function(name)
+      if name == 'valid-name.txt' then return 'contains a tab' end
+      return nil
+    end)
+    local tabbed = H.mkfile(sb.root, 'valid-name.txt', { 'tabbed' })
     ok, err = reg.yank_async({ tabbed })
+    restore_reason()
     H.assert_nil(ok)
     H.assert_true(tostring(err):find('cannot yank:', 1, true) ~= nil, tostring(err))
   end)
@@ -131,8 +141,13 @@ H.describe('register: delete-backed yank validation', function()
     H.assert_nil(ok)
     H.assert_true(tostring(err):find('invalid trash path', 1, true) ~= nil, tostring(err))
 
-    local tabbed = H.mkfile(sb.root, 'bad\tname.txt', { 'tabbed' })
+    local restore_reason = H.stub(reg.action, 'entry_name_reason', function(name)
+      if name == 'valid-name.txt' then return 'contains a tab' end
+      return nil
+    end)
+    local tabbed = H.mkfile(sb.root, 'valid-name.txt', { 'tabbed' })
     ok, err = reg.yank_deleted({ { src = tabbed, dst = valid_dst } })
+    restore_reason()
     H.assert_nil(ok)
     H.assert_true(tostring(err):find('cannot yank:', 1, true) ~= nil, tostring(err))
   end)

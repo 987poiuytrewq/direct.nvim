@@ -9,6 +9,7 @@ end
 
 H.describe('POSIX FFI header loading', function()
   H.it('loads declarations repeatedly in the parent and fresh Neovim process', function()
+    if H.is_windows() then H.skip('POSIX FFI headers are unavailable on Windows') end
     local loaded, err = load_posix_header()
     H.assert_true(loaded == true, tostring(err))
     local reloaded, reload_err = load_posix_header()
@@ -46,6 +47,7 @@ H.describe('POSIX FFI header loading', function()
   end)
 
   H.it('loads and uses the POSIX lock from a fresh platform module', function()
+    if H.is_windows() then H.skip('POSIX file locks are unavailable on Windows') end
     local sb = H.sandbox()
     local path = vim.fs.joinpath(sb.root, 'fresh-lock')
     local platform = require('direct.platform.posix')
@@ -55,6 +57,7 @@ H.describe('POSIX FFI header loading', function()
   end)
 
   H.it('accepts a previously loaded marker before attempting to reread the header', function()
+    if H.is_windows() then H.skip('POSIX FFI headers are unavailable on Windows') end
     local ffi = require('ffi')
     local source = '@' .. vim.fs.joinpath(vim.fn.getcwd(), 'lua/direct/platform/posix.lua')
     local declarations = require('direct.platform.ffi_declarations')

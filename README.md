@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="demo/readme-banner.png" width="1184" alt="direct.nvim: Organise files as fast as you edit text. Undo, even after saving. A Neovim listing with folders expanded, files renamed, one deleted and one added, and :w typed to apply them.">
+  <img src="demo/readme-banner.png" width="1184" alt="direct.nvim: Organise files as fast as you edit text. Undo, even after saving. Beside it, a Neovim directory listing renaming three test files at once.">
 </p>
 
 <p align="center">
@@ -97,11 +97,6 @@ Optional extras:
 - [mini.icons](https://github.com/nvim-mini/mini.nvim/blob/main/readmes/mini-icons.md)
   or [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons) for
   per-filetype icons.
-
-> [!NOTE]
-> This README follows the `master` branch. `g?`, `map_mouse_keys`, and the
-> `sort = 'natural'`, comparator and `is_hidden` options arrive in the next
-> release. To use them now, install from `master` (drop `version = '*'`).
 
 ## Quick start
 
@@ -345,8 +340,7 @@ overwriting. `:help direct.nvim-data` explains exactly what is guaranteed.
 
 ### Stability
 
-**direct.nvim is in beta.** Feedback is very welcome: please share what worked
-and what didn't in the
+Feedback is very welcome: please share what worked and what didn't in the
 [feedback issue](https://github.com/987poiuytrewq/direct.nvim/issues/159).
 
 Every change runs through CI on Linux, macOS and Windows, against the minimum

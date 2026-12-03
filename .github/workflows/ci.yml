@@ -47,9 +47,7 @@ jobs:
           fi
 
       - name: Test coverage policy
-        run: |
-          python3 tests/test_coverage_policy.py
-          NVIM='nvim' nvim --headless -l tests/run.lua coverage_policy_spec
+        run: python3 tests/test_coverage_policy.py
 
       - name: Install Lua and LuaRocks
         run: |

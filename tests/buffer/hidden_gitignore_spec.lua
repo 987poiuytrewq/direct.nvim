@@ -169,6 +169,8 @@ H.describe('hidden and Git-ignore filtering', function()
       'gs is the plugin-owned status-filter mapping'
     )
 
+    -- With line numbers on, the label must still fit inside the text area.
+    vim.wo.number = true
     pcall(vim.cmd, 'DirectToggleGitStatus')
     wait_git_status()
     local filtered = H.buf_lines()
@@ -186,11 +188,14 @@ H.describe('hidden and Git-ignore filtering', function()
     H.assert_eq(#indicator, 1, 'Git-status view has one first-line indicator')
     H.assert_eq(indicator[1][4].virt_text, { { ' git status', 'Comment' } }, 'indicator labels status view')
     local symbol_width = vim.api.nvim_strwidth(require('direct.config').options.git.symbols.modified)
+    local wininfo = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1]
+    H.assert_true(wininfo.textoff > 0, 'line numbers take up columns before the text')
     H.assert_eq(
       indicator[1][4].virt_text_win_col,
-      vim.api.nvim_win_get_width(0) - (symbol_width * 2 + 2) - vim.api.nvim_strwidth(' git status'),
-      'status label reserves two Git symbols and their spacing'
+      wininfo.width - wininfo.textoff - (symbol_width * 2 + 2) - vim.api.nvim_strwidth(' git status'),
+      'status label fits the text area, after line numbers, and reserves two Git symbols'
     )
+    vim.wo.number = false
     H.assert_true(contains(filtered, 'changed-dir/'), 'changed descendant keeps its directory visible')
     H.assert_true(contains(filtered, 'changed.txt'), 'modified files are included')
     H.assert_true(contains(filtered, 'untracked.txt'), 'untracked files are included')

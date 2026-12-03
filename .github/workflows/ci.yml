@@ -38,10 +38,8 @@ jobs:
           if git cat-file -e "origin/${GITHUB_BASE_REF}:scripts/coverage-baseline.json" 2>/dev/null; then
             mkdir -p .cache
             git show "origin/${GITHUB_BASE_REF}:scripts/coverage-baseline.json" > .cache/coverage-baseline-base.json
-            python3 scripts/check_coverage.py \
-              --baseline scripts/coverage-baseline.json \
-              --previous-baseline .cache/coverage-baseline-base.json \
-              --check-baseline-only
+            nvim --headless -l tests/coverage_baseline_check.lua \
+              .cache/coverage-baseline-base.json scripts/coverage-baseline.json
           else
             echo 'Initializing the first per-file coverage baseline.'
           fi

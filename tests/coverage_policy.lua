@@ -295,9 +295,110 @@ function PolicyReporter:close()
   if failed then os.exit(1) end
 end
 
+local function check_baseline_transition(previous, current)
+  local errors = {}
+  if type(previous) ~= 'table' or type(current) ~= 'table' then
+    return { 'coverage baseline must contain JSON objects' }
+  end
+  local previous_floor = tonumber(previous.file_floor)
+  local current_floor = tonumber(current.file_floor)
+  if not previous_floor or not current_floor then return { 'coverage baseline has an invalid file_floor' } end
+  if current_floor < previous_floor then
+    errors[#errors + 1] = ('file floor decreased from %.2f%% to %.2f%%'):format(previous_floor, current_floor)
+  end
+
+  local previous_roots = {}
+  if type(previous.source_roots) ~= 'table' or type(current.source_roots) ~= 'table' then
+    return { 'coverage baseline source_roots must be arrays' }
+  end
+  for _, roots in ipairs({ previous.source_roots, current.source_roots }) do
+    local count, maximum = 0, 0
+    for key in pairs(roots) do
+      if type(key) ~= 'number' or key < 1 or key % 1 ~= 0 then
+        return { 'coverage baseline source_roots must be arrays' }
+      end
+      count = count + 1
+      maximum = math.max(maximum, key)
+    end
+    if count ~= maximum then return { 'coverage baseline source_roots must be arrays' } end
+  end
+  for _, root in ipairs(previous.source_roots) do
+    previous_roots[root] = true
+  end
+  local current_roots = {}
+  for _, root in ipairs(current.source_roots) do
+    current_roots[root] = true
+  end
+  for root in pairs(previous_roots) do
+    if not current_roots[root] then errors[#errors + 1] = 'coverage source root was removed: ' .. root end
+  end
+
+  local previous_platforms = previous.platforms or {}
+  local current_platforms = current.platforms or {}
+  if type(previous_platforms) ~= 'table' or type(current_platforms) ~= 'table' then
+    errors[#errors + 1] = 'coverage baseline platforms must be objects'
+    return errors
+  end
+  for platform in pairs(previous_platforms) do
+    if not current_platforms[platform] then
+      errors[#errors + 1] = ('coverage baseline removed platform profile %q'):format(platform)
+    end
+  end
+  for platform in pairs(current_platforms) do
+    if not previous_platforms[platform] then
+      errors[#errors + 1] = ('coverage baseline added platform profile %q'):format(platform)
+    end
+  end
+  for platform, previous_profile in pairs(previous_platforms) do
+    local current_profile = current_platforms[platform]
+    if current_profile then
+      if type(previous_profile) ~= 'table' or type(current_profile) ~= 'table' then
+        errors[#errors + 1] = ('coverage baseline has an invalid platform profile for %q'):format(platform)
+      else
+        local old_total = tonumber(previous_profile.total_floor)
+        local new_total = tonumber(current_profile.total_floor)
+        if not old_total or not new_total then
+          errors[#errors + 1] = ('coverage baseline has an invalid total_floor for %q'):format(platform)
+        elseif new_total < old_total then
+          errors[#errors + 1] = ('%s: total floor decreased from %.2f%% to %.2f%%'):format(
+            platform,
+            old_total,
+            new_total
+          )
+        end
+      end
+    end
+  end
+  for platform in pairs(current_platforms) do
+    if not previous_platforms[platform] then
+      errors[#errors + 1] = ('coverage baseline added platform profile %q'):format(platform)
+    end
+  end
+  local order = {
+    ['file floor decreased'] = 1,
+    ['source root was removed'] = 2,
+    ['coverage baseline removed platform profile'] = 3,
+    ['coverage baseline added platform profile'] = 4,
+    ['total floor decreased'] = 5,
+  }
+  local function rank(message)
+    for pattern, value in pairs(order) do
+      if message:find(pattern, 1, true) then return value end
+    end
+    return 5
+  end
+  table.sort(errors, function(left, right)
+    local left_rank, right_rank = rank(left), rank(right)
+    if left_rank == right_rank then return left < right end
+    return left_rank < right_rank
+  end)
+  return errors
+end
+
 M.normalize_path = normalize_path
 M.coverage_percent = coverage_percent
 M.applicable_sources = applicable_sources
+M.check_baseline_transition = check_baseline_transition
 M.evaluate = evaluate
 M.markdown = markdown
 M.PolicyReporter = PolicyReporter

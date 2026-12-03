@@ -125,4 +125,39 @@ H.describe('LuaCov coverage policy report', function()
     H.assert_true(result.errors[1]:find('lua/direct/a.lua', 1, true) ~= nil)
     H.assert_true(result.errors[2]:find('total coverage', 1, true) ~= nil)
   end)
+
+  H.it('rejects baseline regressions but permits floors to rise', function()
+    local check = policy_module().check_baseline_transition
+    local previous = {
+      file_floor = 90,
+      source_roots = { 'lua/direct', 'plugin' },
+      platforms = {
+        Linux = { total_floor = 87.5 },
+        Windows = { total_floor = 87.4 },
+      },
+    }
+    local improved = {
+      file_floor = 91,
+      source_roots = { 'lua/direct', 'plugin' },
+      platforms = {
+        Linux = { total_floor = 87.6 },
+        Windows = { total_floor = 87.5 },
+      },
+    }
+    H.assert_eq(#check(previous, improved), 0)
+
+    local weakened = {
+      file_floor = 89,
+      source_roots = { 'lua/direct' },
+      platforms = {
+        Linux = { total_floor = 87.4 },
+      },
+    }
+    local errors = check(previous, weakened)
+    H.assert_eq(#errors, 4)
+    H.assert_true(errors[1]:find('file floor decreased', 1, true) ~= nil)
+    H.assert_true(errors[2]:find('source root was removed', 1, true) ~= nil)
+    H.assert_true(errors[3]:find('platform profile', 1, true) ~= nil)
+    H.assert_true(errors[4]:find('total floor decreased', 1, true) ~= nil)
+  end)
 end)

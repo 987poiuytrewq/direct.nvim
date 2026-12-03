@@ -5,6 +5,11 @@ Notable changes to direct.nvim are documented here. Versions follow
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-03
+
+> **Beta:** The maintainer pre-release soak was not performed. Please share
+> what worked and what did not in [issue #159](https://github.com/987poiuytrewq/direct.nvim/issues/159).
+
 ### Added
 
 - Add the opt-in `map_mouse_keys` option for Direct's folder-icon and
@@ -14,9 +19,24 @@ Notable changes to direct.nvim are documented here. Versions follow
   `g?`; disabled mappings are omitted.
 - Configure name, natural, or comparator-based listing order and custom hidden
   entry rules while keeping Git-ignore and `wildignore` filtering independent.
+- Add `:DirectPlan`, a read-only floating preview of the filesystem actions a
+  save would apply, or the refusal that would stop it. It has no default key;
+  set `mappings.plan` to add one.
+- Choose where file icons come from with `icons.provider`: mini.icons,
+  nvim-web-devicons, a custom function, or none, detected automatically by
+  default. Set `color_file_icons = false` to keep the glyphs without their
+  colours.
+- Map a key in `mappings` directly to a Lua function, and read the entries
+  under the cursor or Visual selection with `current_entry()` and
+  `selected_entries()`. The help has copy-path and open-terminal recipes.
+- Show a header naming the active view in the Git-status (`gs`) and Git-diff
+  (`gd`) views, with the compared ref for `gd`.
 
 ### Changed
 
+- Rename the project to direct.nvim. The old direct.vim GitHub URLs redirect,
+  and `require('direct')`, the commands, the help tags and your data are
+  unchanged.
 - Reorganise the README for new users: lead with filesystem undo and safety,
   add a no-install trial, a guide for oil.nvim users and badges, and collapse
   reference sections.
@@ -26,6 +46,10 @@ Notable changes to direct.nvim are documented here. Versions follow
   and row diagnostics when the offending listing row is known. Document every
   refusal and intentional expanded-tree save limitation in
   `:help direct-refusals`; partial action failures remain distinct.
+- Show deleted files in Git views with their filetype icon.
+- List large directories faster: skip a redundant stat for unchanged rows when
+  re-listing, and stop checking whether a folder collapses as soon as it has a
+  second visible entry.
 
 ### Fixed
 
@@ -33,6 +57,16 @@ Notable changes to direct.nvim are documented here. Versions follow
   columns differently across versions.
 - Keep a grouped rename permutation with the other recorded actions from the
   same sync, so one undo reverses the permutation and its companion operations.
+- Delete an entry that frees a destination before the grouped renames and
+  moves that need it, so rotations combined with moves and deletes save
+  correctly.
+- Keep Git colours and symbols in place while Git status refreshes, instead of
+  flashing off and back on.
+- Keep listings usable when a Git-ignore query fails, showing entries
+  unfiltered, and verify the ignore rules again before a save changes anything.
+- Highlight entries in the Git-diff view.
+- Show the Git-status and Git-diff view header in full when line numbers or a
+  sign column are on.
 
 ## [0.4.0] - 2026-11-18
 

@@ -87,11 +87,6 @@ Optional extras:
   or [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons) for
   per-filetype icons.
 
-> [!NOTE]
-> This README follows the `master` branch. `g?`, `map_mouse_keys`, and the
-> `sort = 'natural'`, comparator and `is_hidden` options arrive in the next
-> release. To use them now, install from `master` (drop `version = '*'`).
-
 ## Quick start
 
 1. **Open a directory.** Run `nvim .`, run `:edit some/dir/`, or press `-` in

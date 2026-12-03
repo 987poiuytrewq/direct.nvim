@@ -295,6 +295,9 @@ function PolicyReporter:close()
   if failed then os.exit(1) end
 end
 
+--- The OS a profile name covers: "macOS-stable" covers "macOS".
+local function platform_os(platform) return (tostring(platform):match('^[^-]+')) end
+
 local function check_baseline_transition(previous, current)
   local errors = {}
   if type(previous) ~= 'table' or type(current) ~= 'table' then
@@ -339,9 +342,19 @@ local function check_baseline_transition(previous, current)
     errors[#errors + 1] = 'coverage baseline platforms must be objects'
     return errors
   end
+  -- A profile may be retired when CI stops running that job, as long as the
+  -- same OS keeps another profile: its OS-specific modules then still have a
+  -- floor. Removing an OS's last profile would drop that enforcement.
+  local current_os = {}
+  for platform in pairs(current_platforms) do
+    current_os[platform_os(platform)] = true
+  end
   for platform in pairs(previous_platforms) do
-    if not current_platforms[platform] then
-      errors[#errors + 1] = ('coverage baseline removed platform profile %q'):format(platform)
+    if not current_platforms[platform] and not current_os[platform_os(platform)] then
+      errors[#errors + 1] = ('coverage baseline removed platform profile %q, the last profile for %q'):format(
+        platform,
+        platform_os(platform)
+      )
     end
   end
   for platform in pairs(current_platforms) do

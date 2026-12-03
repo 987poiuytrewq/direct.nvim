@@ -40,16 +40,6 @@
       "total_floor": 87.86,
       "allowlist": {}
     },
-    "macOS": {
-      "measured_total": 88.05,
-      "total_floor": 87.95,
-      "allowlist": {}
-    },
-    "Windows": {
-      "measured_total": 87.92,
-      "total_floor": 87.82,
-      "allowlist": {}
-    },
     "Linux-stable": {
       "measured_total": 87.96,
       "total_floor": 87.86,

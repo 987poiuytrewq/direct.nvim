@@ -12,6 +12,11 @@
       <stop offset="0" stop-color="#7aa2f7" stop-opacity="0.16"/>
       <stop offset="1" stop-color="#7aa2f7" stop-opacity="0"/>
     </radialGradient>
+    <!-- The window's drop shadow: dark in the middle, fading out past its edges. -->
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.65" stop-color="#000" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
     <clipPath id="window">
       <rect x="642" y="80" width="558" height="480" rx="14"/>
     </clipPath>
@@ -43,6 +48,8 @@
       <text x="136" y="501">Deletes go to the trash</text>
     </g>
   </g>
+
+  <rect x="552" y="50" width="738" height="660" fill="url(#shadow)"/>
 
   <!-- The tour GIF is 1368x1176; the window keeps its shape. -->
   <image x="642" y="80" width="558" height="480" preserveAspectRatio="none"

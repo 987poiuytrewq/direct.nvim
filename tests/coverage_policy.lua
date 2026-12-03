@@ -90,6 +90,10 @@ local function repository_root()
   return vim.fs.dirname(vim.fs.dirname(absolute))
 end
 
+local function is_policy_path(path)
+  return path:match('^lua/direct/') or path:match('^plugin/') or path:match('^ftplugin/')
+end
+
 local function evaluate(policy, platform, files, source_files)
   local profile = policy.platforms and policy.platforms[platform]
   if type(profile) ~= 'table' then return nil, 'no coverage baseline configured for platform ' .. platform end
@@ -97,20 +101,28 @@ local function evaluate(policy, platform, files, source_files)
   local file_floor = tonumber(policy.file_floor)
   local total_floor = tonumber(profile.total_floor)
   local measured_total = tonumber(profile.measured_total)
-  if not file_floor or not total_floor or not measured_total or file_floor <= 0 or file_floor > 100 or total_floor < 0 or total_floor >= measured_total then
+  if
+    not file_floor
+    or not total_floor
+    or not measured_total
+    or file_floor <= 0
+    or file_floor > 100
+    or total_floor < 0
+    or total_floor >= measured_total
+  then
     return nil, 'invalid coverage thresholds for platform ' .. platform
   end
 
   local applicable = applicable_sources(source_files, platform)
   for path in pairs(applicable) do
-    if path:match('^lua/direct/') or path:match('^plugin/') or path:match('^ftplugin/') then
+    if is_policy_path(path) then
       if not files[path] then files[path] = { hits = 0, missed = 0 } end
     end
   end
 
   local rows, total_hits, total_missed = {}, 0, 0
   for path, stats in pairs(files) do
-    if applicable[path] and (path:match('^lua/direct/') or path:match('^plugin/') or path:match('^ftplugin/')) then
+    if applicable[path] and is_policy_path(path) then
       local row = { path = path, hits = stats.hits, missed = stats.missed }
       row.coverage = coverage_percent(row.hits, row.missed)
       rows[#rows + 1] = row
@@ -125,10 +137,14 @@ local function evaluate(policy, platform, files, source_files)
 
   local errors = {}
   for _, row in ipairs(rows) do
-    if row.coverage < file_floor then errors[#errors + 1] = ('%s: %.2f%% is below the %.2f%% floor'):format(row.path, row.coverage, file_floor) end
+    if row.coverage < file_floor then
+      errors[#errors + 1] = ('%s: %.2f%% is below the %.2f%% floor'):format(row.path, row.coverage, file_floor)
+    end
   end
   local total = coverage_percent(total_hits, total_missed)
-  if total < total_floor then errors[#errors + 1] = ('total coverage %.2f%% is below the %.2f%% platform floor'):format(total, total_floor) end
+  if total < total_floor then
+    errors[#errors + 1] = ('total coverage %.2f%% is below the %.2f%% platform floor'):format(total, total_floor)
+  end
 
   return {
     platform = platform,
@@ -147,7 +163,11 @@ local function markdown(result)
   local lines = {
     ('## Lua coverage (%s)'):format(result.platform),
     '',
-    ('Total: **%.2f%%** (floor %.2f%%; recorded baseline %.2f%%)'):format(result.total_coverage, result.total_floor, result.measured_total),
+    ('Total: **%.2f%%** (floor %.2f%%; recorded baseline %.2f%%)'):format(
+      result.total_coverage,
+      result.total_floor,
+      result.measured_total
+    ),
     '',
     '| File | Hits | Missed | Coverage | Policy |',
     '|---|---:|---:|---:|---|',
@@ -210,7 +230,9 @@ function PolicyReporter.on_mis_line() end
 
 function PolicyReporter.on_hit_line() end
 
-function PolicyReporter:on_end_file(_, hits, missed) self._measured_files[self._current_file] = { hits = hits, missed = missed } end
+function PolicyReporter:on_end_file(_, hits, missed)
+  self._measured_files[self._current_file] = { hits = hits, missed = missed }
+end
 
 function PolicyReporter:on_end()
   local result, err = evaluate(self._policy, self._platform, self._measured_files, self._source_files)

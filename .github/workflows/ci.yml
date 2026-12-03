@@ -102,6 +102,9 @@ jobs:
           install: make
           path-type: inherit
 
+      - name: Test LuaCov reporter policy
+        run: nvim --headless -l tests/run.lua coverage_policy_spec
+
       - name: Run CI
         run: make ci
         env:

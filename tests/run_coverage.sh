@@ -3,7 +3,7 @@ set -u
 
 nvim=${NVIM:-nvim}
 
-if DIRECT_COVERAGE=1 COVERAGE_PLATFORM="${COVERAGE_PLATFORM:-local}" "$nvim" --headless -l tests/run.lua; then
+if DIRECT_COVERAGE=1 COVERAGE_PLATFORM="${COVERAGE_PLATFORM:-local}" LUACOV_CONFIG=tests/luacov-collection.lua "$nvim" --headless -l tests/run.lua; then
   test_status=0
 else
   test_status=$?

@@ -50,8 +50,8 @@ Searches type only enough of a name to match one line.
   tour at a "Press ENTER" prompt.
 - `demo.sh` creates the project, downloads the plugins, runs the tour, and
   checks the project ends up as expected.
-- `lib.sh` holds what `demo.sh` and `social-preview.sh` share: the pinned
-  plugins and the project.
+- `social-preview.svg` is the template for the repository's social preview
+  and the README banner.
 
 ## Usage
 
@@ -85,39 +85,19 @@ the demo uses Neovim's default colour scheme and a plain status line.
 
 ## Social preview
 
-`social-preview.png` is the repository's social preview: the 1280×640 image
-GitHub shows when the repository is linked. `readme-banner.png` is the banner
-at the top of the project README: the same card at twice the size, cropped to
-32 pixels around its content, and shown at half its pixel size so it stays
-sharp on high-density screens. The script warns if the README's `width`
-isn't half the banner's width; set `BANNER_PAD` to change the crop. `social-preview.sh` generates it,
-so it always shows the plugin as it currently looks:
+`make social-preview` renders `social-preview.svg` with ImageMagick 7, with
+one frame of `tour.gif` (`PREVIEW_FRAME`, the `:%s/_test/_spec/` rename) in
+its window. It writes:
 
-1. It creates the same project and starts Neovim with the same `init.lua`,
-   under asciinema at 60×21.
-2. `social-preview.lua`, the scene, types the edits: it expands `lua/` and
-   `tests/`, renames `utils.lua` with `cw` and the test files with
-   `:%s/_test/_spec/`, deletes `scratch.txt` and adds `CHANGELOG.md`. Then it
-   types `:w` without pressing Enter.
-3. agg renders the last frame, and ImageMagick lays out the card: the name,
-   tagline and three points on the left, the screen on the right, with at
-   least 80 pixels clear of every edge.
-4. It writes the 1280×640 card, checking its size and GitHub's 1 MB limit, and
-   the README banner.
+- `social-preview.png`, the 1280×640 image GitHub shows when the repository is
+  linked, under GitHub's 1 MB limit.
+- `readme-banner.png`, the README's banner: the same card at twice the size,
+  cropped to 32 pixels around its content and shown at half size.
 
-```sh
-make social-preview         # write demo/social-preview.png and readme-banner.png
-make social-preview-check   # play the scene headless, save it, check the result
-```
-
-The check makes sure the picture never shows a save that would be refused;
-it needs only Neovim and Git. Generating the image also needs asciinema 3,
-agg and ImageMagick 7, and the Nerd Font in `DEMO_FONT` (default:
-`CommitMono Nerd Font`), with its Regular and Bold files installed in a usual
-font folder. Set `PREVIEW_FONT_REGULAR` and `PREVIEW_FONT_BOLD` to the font
-files if the script can't find them, and `OUTPUT` to write somewhere else.
-The terminal size, colours, text and layout are set at the top of
-`social-preview.sh`.
+Edit the SVG to change the text, colours or layout. It uses the demo's font,
+`CommitMono Nerd Font`, which must be installed. After re-recording the tour,
+check that frame `PREVIEW_FRAME` still shows the rename, and run
+`make social-preview` again.
 
 GitHub doesn't read the image from the repository: after regenerating it,
 upload it in **Settings → General → Social preview → Edit → Upload an

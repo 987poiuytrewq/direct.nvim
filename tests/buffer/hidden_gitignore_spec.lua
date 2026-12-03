@@ -34,6 +34,47 @@ local function row_of(lines, value)
   end
 end
 
+local function timed_out() return { code = 124, signal = 9 } end
+
+-- stub_git(root, answer_query) -> stub
+-- Replace every Git process with an instant fake, so tests of Git-ignore
+-- timeouts and failures never depend on how fast real Git starts: on slow
+-- runners a real `rev-parse` can outlive a short deadline before the faked
+-- query is ever reached. answer_query(argv) gives the result of each
+-- ls-files or check-ignore query; repository discovery answers as real Git
+-- does for root. stub.queries counts the queries, stub.timeouts records the
+-- deadline every fake process was waited with, and stub.unexpected lists any
+-- Git command the stub does not know, which then fails like a broken Git.
+-- H.stub restores vim.system at the test boundary; stub.restore() does it early.
+local function stub_git(root, answer_query)
+  local toplevel = git(root, 'rev-parse', '--show-toplevel')
+  local stub = { queries = 0, timeouts = {}, unexpected = {} }
+  local function answer(argv)
+    if vim.tbl_contains(argv, 'ls-files') or vim.tbl_contains(argv, 'check-ignore') then
+      stub.queries = stub.queries + 1
+      return answer_query(argv)
+    end
+    if vim.tbl_contains(argv, '--show-toplevel') then return { code = 0, stdout = toplevel .. '\n' } end
+    if vim.tbl_contains(argv, '--show-prefix') then return { code = 0, stdout = '\n' } end
+    if vim.tbl_contains(argv, 'core.excludesfile') then return { code = 1 } end
+    stub.unexpected[#stub.unexpected + 1] = table.concat(argv, ' ')
+    return { code = 128, stderr = 'unexpected Git command in test stub' }
+  end
+  local original_system = vim.system
+  stub.restore = H.stub(vim, 'system', function(argv, options, on_exit)
+    if argv[1] ~= 'git' then return original_system(argv, options, on_exit) end
+    local result = vim.tbl_extend('keep', answer(argv), { signal = 0, stdout = '', stderr = '' })
+    return {
+      wait = function(_, timeout_ms)
+        stub.timeouts[#stub.timeouts + 1] = timeout_ms
+        return result
+      end,
+      kill = function() return true end,
+    }
+  end)
+  return stub
+end
+
 local function wait_git_status()
   local bufnr = vim.api.nvim_get_current_buf()
   H.assert_true(
@@ -437,7 +478,7 @@ H.describe('hidden and Git-ignore filtering', function()
     require('direct.config').setup({
       map_default_keys = false,
       respect_gitignore = true,
-      git = { enabled = false, ignore_timeout_ms = 40 },
+      git = { enabled = false, ignore_timeout_ms = 1 },
     })
     local sb = H.sandbox()
     local root = H.mkdir(sb.root, 'timed-out-ignore-repo')
@@ -446,38 +487,20 @@ H.describe('hidden and Git-ignore filtering', function()
     H.mkfile(root, 'visible.txt', 'visible')
     init_repo(root)
 
-    local original_system = vim.system
-    local timed_out_queries, timeout_values = 0, {}
-    vim.system = function(argv, options, on_exit)
-      if vim.tbl_contains(argv, 'ls-files') or vim.tbl_contains(argv, 'check-ignore') then
-        timed_out_queries = timed_out_queries + 1
-        return {
-          wait = function(_, timeout_ms)
-            timeout_values[#timeout_values + 1] = timeout_ms
-            return { code = 124, signal = 9, stdout = '', stderr = '' }
-          end,
-          kill = function() return true end,
-        }
-      end
-      return original_system(argv, options, on_exit)
-    end
-
+    local stub = stub_git(root, timed_out)
     H.capture_messages()
     local started = vim.uv.hrtime()
-    local listing
-    local query_ok, query_err = xpcall(function() listing = require('direct').list(root) end, debug.traceback)
-    vim.system = original_system
-    if not query_ok then error(query_err, 0) end
+    local listing = require('direct').list(root)
     local elapsed_ms = (vim.uv.hrtime() - started) / 1000000
     H.assert_not_nil(listing, 'a Git-ignore timeout does not fail the listing')
     H.assert_true(elapsed_ms < 500, 'the Git-ignore timeout is bounded')
     H.assert_true(contains(H.buf_lines(), 'ignored.tmp'), 'entries stay visible when filtering timed out')
     H.assert_true(contains(H.buf_lines(), 'visible.txt'), 'ordinary entries remain visible')
-    H.assert_true(#timeout_values > 0, 'ignore query processes receive the configured timeout')
-    for _, timeout_ms in ipairs(timeout_values) do
-      H.assert_eq(timeout_ms, 40, 'ignore queries use the configured timeout')
+    H.assert_true(#stub.timeouts > 0, 'Git processes are waited with a deadline')
+    for _, timeout_ms in ipairs(stub.timeouts) do
+      H.assert_eq(timeout_ms, 1, 'every ignore-related Git process uses the configured timeout')
     end
-    H.assert_true(timed_out_queries > 0, 'the fake Git inventory reached its timeout')
+    H.assert_true(stub.queries > 0, 'the fake Git inventory reached its timeout')
     H.assert_notified('Git-ignore filtering timed out', vim.log.levels.WARN)
 
     local warnings = count_message(H.messages(), 'Git-ignore filtering timed out')
@@ -487,10 +510,12 @@ H.describe('hidden and Git-ignore filtering', function()
       warnings,
       'repeated timeouts in one repository do not repeat the warning'
     )
+    stub.restore()
+    H.assert_eq(stub.unexpected, {}, 'the listing runs only Git commands the stub answers')
     require('direct.config').setup({
       map_default_keys = false,
       respect_gitignore = true,
-      git = { enabled = false, ignore_timeout_ms = 5000 },
+      git = { enabled = false },
     })
 
     vim.api.nvim_buf_set_lines(0, -1, -1, false, { 'new.txt' })
@@ -504,7 +529,7 @@ H.describe('hidden and Git-ignore filtering', function()
     require('direct.config').setup({
       map_default_keys = false,
       respect_gitignore = true,
-      git = { enabled = false, ignore_timeout_ms = 40 },
+      git = { enabled = false, ignore_timeout_ms = 1 },
     })
     local sb = H.sandbox()
     local root = H.mkdir(sb.root, 'recovering-ignore-repo')
@@ -512,24 +537,14 @@ H.describe('hidden and Git-ignore filtering', function()
     H.mkfile(root, 'visible.txt', 'visible')
     init_repo(root)
 
-    local original_system = vim.system
-    local timed_out = false
-    vim.system = function(argv, options, on_exit)
-      if not timed_out and vim.tbl_contains(argv, 'ls-files') then
-        timed_out = true
-        return {
-          wait = function() return { code = 124, signal = 9, stdout = '', stderr = '' } end,
-          kill = function() return true end,
-        }
-      end
-      return original_system(argv, options, on_exit)
-    end
+    local stub = stub_git(root, timed_out)
     local listing = require('direct').list(root)
-    vim.system = original_system
+    stub.restore()
+    H.assert_eq(stub.unexpected, {}, 'the listing runs only Git commands the stub answers')
     require('direct.config').setup({
       map_default_keys = false,
       respect_gitignore = true,
-      git = { enabled = false, ignore_timeout_ms = 5000 },
+      git = { enabled = false },
     })
     H.assert_not_nil(listing, 'initial timeout leaves a listing available')
     H.assert_true(vim.b.direct_gitignore_timed_out, 'unfiltered state is visibly marked')
@@ -545,7 +560,7 @@ H.describe('hidden and Git-ignore filtering', function()
     require('direct.config').setup({
       map_default_keys = false,
       respect_gitignore = true,
-      git = { enabled = false, ignore_timeout_ms = 40 },
+      git = { enabled = false, ignore_timeout_ms = 1 },
     })
     local sb = H.sandbox()
     local root = H.mkdir(sb.root, 'edited-ignored-timeout-repo')
@@ -554,24 +569,14 @@ H.describe('hidden and Git-ignore filtering', function()
     H.mkfile(root, 'visible.txt', 'visible')
     init_repo(root)
 
-    local original_system = vim.system
-    local timed_out = false
-    vim.system = function(argv, options, on_exit)
-      if not timed_out and vim.tbl_contains(argv, 'ls-files') then
-        timed_out = true
-        return {
-          wait = function() return { code = 124, signal = 9, stdout = '', stderr = '' } end,
-          kill = function() return true end,
-        }
-      end
-      return original_system(argv, options, on_exit)
-    end
+    local stub = stub_git(root, timed_out)
     local listing = require('direct').list(root)
-    vim.system = original_system
+    stub.restore()
+    H.assert_eq(stub.unexpected, {}, 'the listing runs only Git commands the stub answers')
     require('direct.config').setup({
       map_default_keys = false,
       respect_gitignore = true,
-      git = { enabled = false, ignore_timeout_ms = 5000 },
+      git = { enabled = false },
     })
     H.assert_true(vim.b.direct_gitignore_timed_out, 'the initial listing is unfiltered')
 
@@ -596,7 +601,7 @@ H.describe('hidden and Git-ignore filtering', function()
     require('direct.config').setup({
       map_default_keys = false,
       respect_gitignore = true,
-      git = { enabled = false, ignore_timeout_ms = 40 },
+      git = { enabled = false, ignore_timeout_ms = 1 },
     })
     local sb = H.sandbox()
     local root = H.mkdir(sb.root, 'persistent-timeout-ignore-repo')
@@ -604,32 +609,22 @@ H.describe('hidden and Git-ignore filtering', function()
     H.mkfile(root, 'ignored.tmp', 'ignored')
     H.mkfile(root, 'visible.txt', 'visible')
     init_repo(root)
-    local original_system = vim.system
-    local timed_out_queries = 0
-    vim.system = function(argv, options, on_exit)
-      if vim.tbl_contains(argv, 'ls-files') then
-        timed_out_queries = timed_out_queries + 1
-        return {
-          wait = function() return { code = 124, signal = 9, stdout = '', stderr = '' } end,
-          kill = function() return true end,
-        }
-      end
-      return original_system(argv, options, on_exit)
-    end
+    local stub = stub_git(root, timed_out)
     H.capture_messages()
     local listing = require('direct').list(root)
     local warning_count = count_message(H.messages(), 'Git-ignore filtering timed out')
-    local calls_after_first_list = timed_out_queries
+    local calls_after_first_list = stub.queries
     listing:list({ discard = true })
-    local calls_after_second_list = timed_out_queries
+    local calls_after_second_list = stub.queries
     local state_after_second_list = require('direct.buffer.buffer')._state_for_test(vim.api.nvim_get_current_buf())
     local marked_after_second_list = vim.b.direct_gitignore_timed_out
     local namespace = vim.api.nvim_get_namespaces()['direct.git-ignore-timeout']
 
     vim.api.nvim_buf_set_lines(0, -1, -1, false, { 'new.txt' })
     local ok, err = listing:sync()
-    local calls_after_save_retry = timed_out_queries
-    vim.system = original_system
+    local calls_after_save_retry = stub.queries
+    stub.restore()
+    H.assert_eq(stub.unexpected, {}, 'listing and saving run only Git commands the stub answers')
     H.assert_true(
       calls_after_first_list > 0,
       'the initial listing reaches the fake Git timeout; calls=' .. calls_after_first_list
@@ -1247,7 +1242,7 @@ H.describe('hidden and Git-ignore filtering', function()
     require('direct.config').setup({
       map_default_keys = false,
       respect_gitignore = true,
-      git = { enabled = false, ignore_timeout_ms = 40 },
+      git = { enabled = false, ignore_timeout_ms = 1 },
     })
     local sb = H.sandbox()
     local root = H.mkdir(sb.root, 'failed-ignore-repo')
@@ -1256,32 +1251,17 @@ H.describe('hidden and Git-ignore filtering', function()
     H.mkfile(root, 'visible.txt', 'visible')
     init_repo(root)
 
-    local original_system = vim.system
-    local failed_queries = 0
-    vim.system = function(argv, options, on_exit)
-      if vim.tbl_contains(argv, 'ls-files') then
-        failed_queries = failed_queries + 1
-        return {
-          wait = function()
-            return {
-              code = 128,
-              signal = 0,
-              stdout = '',
-              stderr = 'git ls-files: internal error - directory entry not superset of prefix',
-            }
-          end,
-          kill = function() return true end,
-        }
-      end
-      return original_system(argv, options, on_exit)
-    end
-
+    local stub = stub_git(
+      root,
+      function() return { code = 128, stderr = 'git ls-files: internal error - directory entry not superset of prefix' } end
+    )
     H.capture_messages()
     local listing = require('direct').list(root)
-    vim.system = original_system
+    stub.restore()
 
+    H.assert_eq(stub.unexpected, {}, 'the listing runs only Git commands the stub answers')
     H.assert_not_nil(listing, 'a Git-ignore query error does not fail the listing')
-    H.assert_true(failed_queries > 0, 'the fake Git inventory was queried')
+    H.assert_true(stub.queries > 0, 'the fake Git inventory was queried')
     H.assert_true(contains(H.buf_lines(), 'ignored.tmp'), 'entries stay visible when filtering fails')
     H.assert_true(contains(H.buf_lines(), 'visible.txt'), 'ordinary entries remain visible')
     H.assert_false(vim.b.direct_gitignore_timed_out, 'ordinary query errors do not set the timeout indicator')

@@ -29,6 +29,51 @@ H.describe('log', function()
     H.assert_true(exists, 'the non-regular path is present')
   end)
 
+  -- sync_parent takes opposite branches per platform: Windows cannot fsync a
+  -- directory handle and returns early, every other platform syncs the parent.
+  -- Driving both through the uv seam asserts the whole contract on one host.
+  H.it('skips directory fsync on Windows and reports every POSIX sync failure', function()
+    local restore_uname = H.stub(log.uv, 'os_uname', function() return { sysname = 'Windows_NT' } end)
+    H.assert_true(log.sync_parent('C:/history/undo.log'), 'Windows cannot fsync a directory handle')
+    restore_uname()
+
+    restore_uname = H.stub(log.uv, 'os_uname', function() return { sysname = 'Linux' } end)
+    local restore_open = H.stub(log.uv, 'fs_open', function() return nil, 'EACCES: directory refused' end)
+    local ok, err = log.sync_parent('/history/undo.log')
+    restore_open()
+    H.assert_nil(ok, 'an unopenable history directory is reported')
+    H.assert_eq(err, 'EACCES: directory refused', 'the open failure carries its reason')
+
+    local closed = 0
+    restore_open = H.stub(log.uv, 'fs_open', function() return 7 end)
+    local restore_close = H.stub(log.uv, 'fs_close', function()
+      closed = closed + 1
+      return true
+    end)
+    local restore_fsync = H.stub(log.uv, 'fs_fsync', function() return nil, 'EIO: fsync refused' end)
+    ok, err = log.sync_parent('/history/undo.log')
+    H.assert_nil(ok, 'a failed directory fsync is reported')
+    H.assert_eq(err, 'EIO: fsync refused', 'the fsync failure carries its reason')
+    H.assert_eq(closed, 1, 'the directory handle is closed even when fsync fails')
+
+    restore_fsync()
+    restore_fsync = H.stub(log.uv, 'fs_fsync', function() return true end)
+    restore_close()
+    restore_close = H.stub(log.uv, 'fs_close', function() return nil, 'EIO: close refused' end)
+    ok, err = log.sync_parent('/history/undo.log')
+    H.assert_nil(ok, 'a failed directory close is reported')
+    H.assert_eq(err, 'EIO: close refused', 'the close failure carries its reason')
+
+    restore_close()
+    restore_close = H.stub(log.uv, 'fs_close', function() return true end)
+    H.assert_true(log.sync_parent('/history/undo.log'), 'a synced and closed directory succeeds')
+
+    restore_close()
+    restore_fsync()
+    restore_open()
+    restore_uname()
+  end)
+
   H.it('push/pop round trip over 20 lines', function()
     local sb = H.sandbox()
     local path = sb.root .. '/undo.log'

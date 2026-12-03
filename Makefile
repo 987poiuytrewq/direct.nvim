@@ -9,6 +9,8 @@ DEMO_FONT ?= CommitMono Nerd Font
 # the new width, and keep both dimensions even.
 DEMO_FONT_SIZE ?= 30
 DEMO_GIF ?= demo/tour.gif
+# The tour frame in the social preview: the :%s/_test/_spec/ rename.
+PREVIEW_FRAME ?= 138
 DIRECT_LISTING_SAMPLES ?= 3
 DIRECT_LISTING_BUDGET_MS ?= 300
 DIRECT_LISTING_GITIGNORE_BUDGET_MS ?= 750
@@ -17,7 +19,7 @@ LUALS ?= lua-language-server
 LUALS_LOGPATH ?= $(CURDIR)/.cache/luals
 COVERAGE_MIN ?= 90
 
-.PHONY: ci test lint coverage coverage-deps coverage-check coverage-summary live-startup e2e demo demo-record demo-gif demo-check listing-benchmark check-nvim
+.PHONY: ci test lint coverage coverage-deps coverage-check coverage-summary live-startup e2e demo demo-record demo-gif demo-check social-preview listing-benchmark check-nvim
 
 ci:
 	$(MAKE) coverage
@@ -88,6 +90,22 @@ demo-gif:
 # Play the tour without recording it, and check its result.
 demo-check: check-nvim
 	NVIM='$(NVIM)' ./demo/demo.sh --check
+
+# The GitHub social preview, demo/social-preview.png, and the README banner,
+# demo/readme-banner.png: demo/social-preview.svg with frame PREVIEW_FRAME of
+# the tour GIF in its window, rendered with ImageMagick. The banner is twice
+# the size, cropped to 32px around the content. After re-recording the tour,
+# check the frame still shows the :s rename. Upload social-preview.png in the
+# repository's Settings > General > Social preview.
+social-preview:
+	@command -v magick >/dev/null 2>&1 || { echo 'ImageMagick 7 (magick) is required' >&2; exit 1; }
+	@tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
+	  magick '$(DEMO_GIF)' -coalesce \( -clone $(PREVIEW_FRAME) \) -delete 0--2 "$$tmp/frame.png" && \
+	  sed "s|frame.png|$$tmp/frame.png|" demo/social-preview.svg > "$$tmp/card.svg" && \
+	  magick -density 96 "$$tmp/card.svg" -strip -define png:compression-level=9 demo/social-preview.png && \
+	  magick -density 192 "$$tmp/card.svg" -crop 2368x1088+96+96 +repage -strip -define png:compression-level=9 demo/readme-banner.png && \
+	  test "$$(wc -c < demo/social-preview.png)" -lt 1000000 && \
+	  echo 'Wrote demo/social-preview.png and demo/readme-banner.png'
 
 check-nvim:
 	@command -v $(NVIM) >/dev/null 2>&1 || { echo 'Neovim >= 0.11.7 is required (set NVIM=/path/to/nvim if needed)' >&2; exit 1; }

@@ -7,6 +7,10 @@ local rocks_lua = vim.fs.joinpath(root, '.rocks', 'share', 'lua', '5.1')
 
 package.path = table.concat({
   vim.fs.joinpath(tests_dir, '?.lua'),
+  vim.fs.joinpath(root, 'lua', '?.lua'),
+  vim.fs.joinpath(root, 'lua', '?', 'init.lua'),
+  vim.fs.joinpath(root, '?.lua'),
+  vim.fs.joinpath(root, '?', 'init.lua'),
   rocks_lua .. '/?.lua',
   rocks_lua .. '/?/init.lua',
   package.path,

@@ -47,9 +47,7 @@ jobs:
           fi
 
       - name: Test per-file coverage policy
-        run: |
-          python3 tests/test_coverage_policy.py
-          NVIM='nvim' nvim --headless -l tests/run.lua coverage_policy_spec
+        run: python3 tests/test_coverage_policy.py
 
       - name: Install Lua and LuaRocks
         run: |
@@ -106,6 +104,9 @@ jobs:
           msystem: MSYS
           install: make
           path-type: inherit
+
+      - name: Test LuaCov reporter policy
+        run: nvim --headless -l tests/run.lua coverage_policy_spec
 
       - name: Run CI
         run: make ci

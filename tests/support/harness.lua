@@ -12,6 +12,7 @@
 --   Filetype machinery survives because it is part of the boot baseline.
 -- * Forget plugin modules before re-sourcing the plugin so tests cannot retain
 --   stale module tables. Set each file's XDG_DATA_HOME before that re-source.
+-- * Restore H.stub overrides at every test boundary, including failed tests.
 --
 -- The runner drives these boundaries through the private lifecycle hooks.
 
@@ -53,6 +54,7 @@ M._option_snapshot = nil -- every global option captured at setup()
 M._boot_augroups = nil -- augroups present at boot (protected baseline)
 M._boot_autocmd_kinds = nil -- autocmd identities present at boot (protected baseline)
 M._assert_log = {} -- per-test assert trace, only used with --verbose
+M._test_stubs = {} -- active stubs registered through H.stub for this test
 
 -- setup() must run after the boot runtime files are sourced (tests/run.lua), so
 -- the baseline it captures is the pristine post-boot state.
@@ -116,6 +118,22 @@ end
 function M.reset_registry()
   M._suites = {}
   M._current = nil
+end
+
+function M.run_isolation_probe()
+  local original = vim.fn.confirm
+  M._begin_test()
+  local test_stub = function() return 0 end
+  M.stub(vim.fn, 'confirm', test_stub)
+  if vim.fn.confirm ~= test_stub then error('test stub was not installed', 0) end
+  -- Exercise the same teardown path that the runner uses after test.fn throws.
+  local first_ok, first_err = xpcall(function() error('intentional isolation probe failure') end, debug.traceback)
+  local end_ok, end_err = xpcall(M._end_test, debug.traceback)
+  if first_ok then error('isolation probe unexpectedly succeeded', 0) end
+  if not tostring(first_err):find('intentional isolation probe failure', 1, true) then error(first_err, 0) end
+  if not end_ok then error(end_err, 0) end
+  if vim.fn.confirm ~= original then error('registered stub was not restored after a failed test', 0) end
+  return true
 end
 
 -- ---------------------------------------------------------------------------
@@ -416,16 +434,22 @@ end
 -- stub(mod, name, fn) -> restore()
 -- Swaps a field on a module table; call restore() to put the old value back.
 function M.stub(mod, name, fn)
+  if M._test_stubs == nil then M._test_stubs = {} end
   local had = rawget(mod, name) ~= nil
   local old = rawget(mod, name)
   rawset(mod, name, fn)
-  return function()
+  local active = true
+  local function restore()
+    if not active then return end
+    active = false
     if had then
       rawset(mod, name, old)
     else
       rawset(mod, name, nil)
     end
   end
+  if M._test_stubs then M._test_stubs[#M._test_stubs + 1] = restore end
+  return restore
 end
 
 -- ---------------------------------------------------------------------------
@@ -637,6 +661,7 @@ end
 
 function M._begin_test()
   M._sandboxes = {}
+  M._test_stubs = {}
   if M._file_home then vim.env.XDG_DATA_HOME = M._file_home end
   reset_options()
   local config = require('direct.config')
@@ -651,11 +676,18 @@ function M._begin_test()
 end
 
 function M._end_test()
+  local stub_errors = {}
+  for index = #M._test_stubs, 1, -1 do
+    local ok, err = pcall(M._test_stubs[index])
+    if not ok then stub_errors[#stub_errors + 1] = tostring(err) end
+  end
+  M._test_stubs = {}
   for _, dir in ipairs(M._sandboxes) do
     pcall(vim.fs.rm, dir, { recursive = true, force = true })
   end
   M._sandboxes = {}
   if M._file_home then vim.env.XDG_DATA_HOME = M._file_home end
+  if #stub_errors > 0 then error('failed to restore test stubs:\n' .. table.concat(stub_errors, '\n'), 0) end
 end
 
 -- ---------------------------------------------------------------------------

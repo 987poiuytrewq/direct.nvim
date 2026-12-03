@@ -3,7 +3,6 @@
 local M = {}
 
 local fs = require('direct.fs')
-local git = require('direct.git')
 local listing = require('direct.buffer.listing')
 local paths = require('direct.paths')
 local rows = require('direct.buffer.rows')
@@ -21,70 +20,38 @@ local function entry_path(root, line) return buffer_module().entry_path(root, li
 
 local function path_identity(path) return fs.path_identity(path, fs.stat(path)) end
 
-local function list_with_snapshot(root, show_hidden, respect_gitignore, view_context)
-  return listing.list_with_snapshot(root, buffer_module().read, show_hidden, respect_gitignore, view_context)
-end
-
-local function filter_git_status_lines(root, lines, snapshot)
-  local filtered = {}
-  for _, line in ipairs(lines or {}) do
-    if git.status_for(snapshot, entry_path(root, line)) then filtered[#filtered + 1] = line end
-  end
-  return filtered
-end
-
-local function filter_git_diff_lines(root, lines, snapshot)
-  local filtered = {}
-  for _, line in ipairs(lines or {}) do
-    if git.status_for(snapshot, entry_path(root, line)) then filtered[#filtered + 1] = line end
-  end
-  return filtered
-end
-
 local function get_directory_snapshot(state, directory) return listing.get_directory_snapshot(state, directory) end
-
-local function apply_snapshot(directory, physical, snapshot)
-  return listing.apply_snapshot(directory, physical, snapshot)
-end
 
 function M.collapse_single_entry_paths(root, lines, options)
   local rendered, components_by_line, snapshots = {}, {}, {}
 
-  local function children_for(directory)
-    local children, snapshot, err
+  local function probe_single_child(directory)
     if options.capture then
-      children, snapshot, err = list_with_snapshot(
+      local collapsible, child, snapshot, err = listing.single_visible_child_with_snapshot(
         directory,
         options.show_hidden,
         options.respect_gitignore,
         options.sort_options and options.sort_options.context
       )
-      if not children then return nil, err end
-      snapshots[#snapshots + 1] = snapshot
-    else
-      snapshot = get_directory_snapshot(options.state, directory)
-      if snapshot then
-        local physical
-        physical, err = fs.read_dir_lines(directory)
-        if not physical then return nil, err end
-        children, err = apply_snapshot(directory, physical, snapshot)
-        if not children then return nil, err end
-      else
-        -- A newly appeared directory has no saved filter context. Inspect it
-        -- only so sync can reject the external change safely.
-        local listed, _, list_err = list_with_snapshot(
-          directory,
-          options.show_hidden,
-          options.respect_gitignore,
-          options.sort_options and options.sort_options.context
-        )
-        children, err = listed, list_err
-        if not children then return nil, err end
-      end
+      return collapsible, child, snapshot, err
     end
-    if options.status_only then children = filter_git_status_lines(directory, children, options.git_status) end
-    if options.git_diff_only then children = filter_git_diff_lines(directory, children, options.git_diff) end
-    return children
+    local snapshot = get_directory_snapshot(options.state, directory)
+    if snapshot then
+      return listing.single_visible_child_from_snapshot(
+        directory,
+        snapshot,
+        options.status_only and options.git_status or nil,
+        options.git_diff_only and options.git_diff or nil
+      )
+    end
+    -- A new directory has no captured context. Capture its filters once, then
+    -- use the bounded probe rather than constructing a complete sorted listing.
+    return listing.single_visible_child_with_snapshot(
+      directory,
+      options.show_hidden,
+      options.respect_gitignore,
+      options.sort_options and options.sort_options.context
+    )
   end
 
   local function render_chain(path, entry_name, components, deleted, seen_directories)
@@ -111,13 +78,13 @@ function M.collapse_single_entry_paths(root, lines, options)
     if identity_key then seen_directories[identity_key] = true end
 
     local directory = paths.strip_trailing_separator(path)
-    local children, err = children_for(directory)
-    if not children then
+    local has_one_child, child, snapshot, err = probe_single_child(directory)
+    if has_one_child == nil then
       if options.capture then return append_current() end
       return nil, err
     end
-    if #children == 1 and is_dir_line(children[1]) then
-      local child = children[1]
+    if options.capture and snapshot then snapshots[#snapshots + 1] = snapshot end
+    if has_one_child and is_dir_line(child) then
       return render_chain(entry_path(directory, child), child, next_components, false, seen_directories)
     end
     return append_current()

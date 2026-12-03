@@ -903,8 +903,20 @@ H.describe('Git status display', function()
     H.assert_true(vim.uv.fs_rmdir(root .. '/removed/nested'), 'removes its nested directory')
     H.assert_true(vim.uv.fs_rmdir(root .. '/removed'), 'removes its parent directory')
 
-    config.setup({ map_default_keys = false, show_folder_icons = true, show_file_icons = true })
+    local requests = {}
+    local custom_provider = function(name)
+      requests[#requests + 1] = name
+      if name == 'gone.txt' then return 'T' end
+    end
+    config.setup({
+      map_default_keys = false,
+      show_folder_icons = true,
+      show_file_icons = true,
+      show_filetype_icons = true,
+      icons = { provider = custom_provider },
+    })
     local listing = buffer.list(root)
+    listing:list()
     wait_for_git_status(vim.api.nvim_get_current_buf())
     local lines = H.buf_lines()
     H.assert_eq(
@@ -925,8 +937,14 @@ H.describe('Git status display', function()
     )
     H.assert_eq(
       icons[row_for('gone.txt') - 1][4].virt_text,
-      { { '\u{f016} ', 'DirectFileIcon' } },
-      'deleted files use the outlined glyph with DirectFileIcon'
+      { { 'T ', 'DirectFileIcon' } },
+      'deleted files use the available filetype glyph'
+    )
+    H.assert_true(vim.tbl_contains(requests, 'gone.txt'), 'deleted filenames are looked up with the file icon provider')
+    H.assert_eq(
+      icons[row_for('live.txt') - 1][4].virt_text,
+      { { '\u{f15b} ', 'DirectFileIcon' } },
+      'unavailable filetype icons retain the generic file glyph'
     )
     local namespace = vim.api.nvim_get_namespaces()['direct-listing-highlights']
     local marks = {}

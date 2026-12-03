@@ -150,6 +150,48 @@ H.describe('buffer: row identity and filtered rendering', function()
     config.setup({})
   end)
 
+  H.it('short-circuits collapse probes after finding two visible children', function()
+    clean_buffers()
+    local config = require('direct.config')
+    local sb = H.sandbox()
+    local ws = H.mkdir(sb.root, 'ws')
+    local folder = H.mkdir(ws, 'folder')
+    H.mkfile(folder, 'one.txt', '')
+    H.mkfile(folder, 'two.txt', '')
+
+    config.setup({ collapse_single_entry_directories = true })
+    local original_scandir = vim.uv.fs_scandir
+    local original_scandir_next = vim.uv.fs_scandir_next
+    local directory_scans = 0
+    vim.uv.fs_scandir = function(path, ...)
+      if vim.fs.normalize(path) == vim.fs.normalize(folder) then directory_scans = directory_scans + 1 end
+      return original_scandir(path, ...)
+    end
+    local ok, err = pcall(buffer.list, ws)
+    vim.uv.fs_scandir, vim.uv.fs_scandir_next = original_scandir, original_scandir_next
+
+    H.assert_true(ok, tostring(err))
+    H.assert_buf_eq({ 'folder/' }, 0, 'a directory with multiple entries remains uncollapsed')
+    H.assert_eq(directory_scans, 1, 'a non-collapsible directory is scanned once without a second full listing')
+    config.setup({})
+  end)
+
+  H.it('short-circuit collapse probes honor hidden filters without Git-ignore work', function()
+    clean_buffers()
+    local config = require('direct.config')
+    local sb = H.sandbox()
+    local ws = H.mkdir(sb.root, 'ws')
+    local folder = H.mkdir(ws, 'folder')
+    local only = H.mkdir(folder, 'only')
+    H.mkfile(only, 'visible.txt', '')
+    H.mkfile(folder, '.hidden.txt', '')
+
+    config.setup({ collapse_single_entry_directories = true, show_hidden = false })
+    buffer.list(ws)
+    H.assert_buf_eq({ 'folder/only/' }, 0, 'filtered hidden files do not prevent collapsing')
+    config.setup({})
+  end)
+
   H.it('renames each component of a collapsed path as its corresponding entry', function()
     clean_buffers()
     local config = require('direct.config')

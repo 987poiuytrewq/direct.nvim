@@ -343,10 +343,11 @@ overwriting. `:help direct.nvim-data` explains exactly what is guaranteed.
 Feedback is very welcome: please share what worked and what didn't in the
 [feedback issue](https://github.com/987poiuytrewq/direct.nvim/issues/159).
 
-Every change runs through CI on Linux, macOS and Windows, against the minimum
-supported, latest stable and nightly Neovim, with a coverage floor, crash and
-interruption recovery tests, real-process end-to-end scenarios, and fixtures
-that check data written by older releases is still read correctly.
+Every change runs through CI against latest stable Neovim on Linux, macOS and
+Windows, and against the minimum supported and nightly Neovim on Linux, with a
+coverage floor, crash and interruption recovery tests, real-process end-to-end
+scenarios, and fixtures that check data written by older releases is still read
+correctly.
 
 Commands, `setup()` options, `User` events, default mappings and on-disk data
 formats are intended to stay stable through 0.x, but minor releases may still

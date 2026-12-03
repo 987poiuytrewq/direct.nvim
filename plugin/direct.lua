@@ -124,14 +124,30 @@ vim.api.nvim_create_user_command('DirectToggleGitIgnore', function() require('di
   desc = 'direct: toggle Git-ignore filtering in this listing',
 })
 local git_commands = require('direct.git_commands')
+local function complete_git_status(arg_lead, cmdline, cursor_pos)
+  local result = git_commands.complete_status(arg_lead, cmdline, cursor_pos)
+  return result
+end
+local function complete_git_diff(arg_lead, cmdline, cursor_pos)
+  local result = git_commands.complete_diff(arg_lead, cmdline, cursor_pos)
+  return result
+end
+local function complete_history(arg_lead, cmdline, cursor_pos)
+  local result = require('direct.history.history').complete_history(arg_lead, cmdline, cursor_pos)
+  return result
+end
+local function complete_trash(arg_lead, cmdline, cursor_pos)
+  local result = require('direct.trash').complete(arg_lead, cmdline, cursor_pos)
+  return result
+end
 create_command('DirectGitStatus', function(args) git_commands.status(args.fargs) end, {
   nargs = '*',
-  complete = git_commands.complete_status,
+  complete = complete_git_status,
   desc = 'direct: show Git status for a directory listing',
 })
 create_command('DirectGitDiff', function(args) git_commands.diff(args.fargs) end, {
   nargs = '*',
-  complete = git_commands.complete_diff,
+  complete = complete_git_diff,
   desc = 'direct: toggle a branch-relative Git diff filter',
 })
 vim.api.nvim_create_user_command('DirectNextChange', function() require('direct').next_change() end, {
@@ -170,7 +186,7 @@ vim.api.nvim_create_user_command('DirectHistory', function(args)
   end
 end, {
   nargs = '*',
-  complete = require('direct.history.history').complete_history,
+  complete = complete_history,
   desc = 'direct: show or edit filesystem history',
 })
 vim.api.nvim_create_user_command('DirectHistoryReset', function() require('direct').reset_history() end, {
@@ -192,7 +208,7 @@ vim.api.nvim_create_user_command('DirectTrash', function(args)
 end, {
   nargs = '*',
   bang = true,
-  complete = require('direct.trash').complete,
+  complete = complete_trash,
   desc = 'direct: list and manage trashed entries',
 })
 vim.api.nvim_create_user_command('DirectYank', function(args) require('direct').yank(args.line1, args.line2) end, {

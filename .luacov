@@ -11,6 +11,6 @@ exclude = {
 }
 
 statsfile = "coverage/luacov.stats.out"
-reportfile = "coverage/index.html"
-reporter = "html"
+reportfile = "coverage/summary.md"
+reporter = "coverage_policy_reporter"
 runreport = true

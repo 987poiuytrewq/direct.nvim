@@ -3,7 +3,7 @@ set -u
 
 nvim=${NVIM:-nvim}
 
-if DIRECT_COVERAGE=1 "$nvim" --headless -l tests/run.lua; then
+if DIRECT_COVERAGE=1 COVERAGE_PLATFORM="${COVERAGE_PLATFORM:-local}" "$nvim" --headless -l tests/run.lua; then
   test_status=0
 else
   test_status=$?
@@ -18,10 +18,6 @@ if [[ -f coverage/luacov.stats.out ]]; then
 else
   echo 'coverage stats were not generated' >&2
   report_status=1
-fi
-
-if [[ -f coverage/summary.out ]]; then
-  sed -n '/^Summary$/,$p' coverage/summary.out
 fi
 
 if (( test_status != 0 )); then

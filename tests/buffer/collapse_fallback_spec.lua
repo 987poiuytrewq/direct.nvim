@@ -46,10 +46,10 @@ H.describe('single-entry collapse fallbacks', function()
 
     local collapse = require('direct.buffer.collapse')
     local listing = require('direct.buffer.listing')
-    local listing_calls = 0
-    local restore = H.stub(listing, 'list_with_snapshot', function()
-      listing_calls = listing_calls + 1
-      return nil, nil, 'cannot read directory'
+    local probe_calls = 0
+    local restore = H.stub(listing, 'single_visible_child_with_snapshot', function()
+      probe_calls = probe_calls + 1
+      return nil, nil, nil, 'cannot inspect directory'
     end)
 
     local captured = collapse.collapse_single_entry_paths(root, { 'only/' }, {
@@ -63,7 +63,7 @@ H.describe('single-entry collapse fallbacks', function()
     restore()
 
     H.assert_eq(captured, { 'only/' }, 'capture mode keeps the row it cannot expand')
-    H.assert_eq(listing_calls, 2, 'capture and projection both reach the injected listing failure')
+    H.assert_eq(probe_calls, 2, 'capture and projection both reach the injected probe failure')
     H.assert_nil(projected, 'projection refuses to continue when fallback inspection fails')
   end)
 end)

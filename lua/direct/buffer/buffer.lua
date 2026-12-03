@@ -225,6 +225,7 @@ attach_deleted_guard = row_state.attach_deleted_guard
 -- Buffer options
 -- ---------------------------------------------------------------------------
 
+
 local function ensure_direct_syntax(bufnr)
   vim.api.nvim_buf_call(bufnr, function()
     if vim.b.current_syntax ~= 'direct' then

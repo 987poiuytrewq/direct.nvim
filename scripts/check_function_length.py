@@ -16,7 +16,6 @@ ALLOWLIST = {
     "lua/direct/buffer/tree.lua:local edited_subtrees@371": 580,
     "lua/direct/history/reverse.lua:M._reverse_async@220": 461,
     "lua/direct/buffer/list.lua:M.list_buffer@261": 325,
-    "lua/direct/buffer/buffer.lua:local set_options@276": 137,
     "lua/direct/buffer/sync_plan.lua:local classify_identity@92": 228,
     "lua/direct/history/trash_refs.lua:<anonymous>@4": 267,
     "lua/direct/history/reverse.lua:<anonymous>@450": 223,

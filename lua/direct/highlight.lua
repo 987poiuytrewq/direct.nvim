@@ -46,6 +46,18 @@ local function define_highlight_defaults()
   end
 end
 
+function M.git_diff_highlight(status)
+  local diff_highlights = {
+    A = change_highlights.added,
+    D = change_highlights.deleted,
+    M = change_highlights.modified,
+    R = change_highlights.renamed,
+    C = change_highlights.added,
+    U = change_highlights.conflict,
+  }
+  return diff_highlights[status]
+end
+
 local function status_chunks(status, symbols, conflicted)
   local function slot(key, highlight)
     local symbol = symbols[key]

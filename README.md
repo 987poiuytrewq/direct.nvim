@@ -1,25 +1,150 @@
 # direct.nvim
 
-**Edit your filesystem like a text buffer.**
+[![CI](https://github.com/987poiuytrewq/direct.nvim/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/987poiuytrewq/direct.nvim/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/987poiuytrewq/direct.nvim?include_prereleases&sort=semver)](https://github.com/987poiuytrewq/direct.nvim/releases)
+[![Neovim 0.11.7+](https://img.shields.io/badge/Neovim-0.11.7%2B-57A143?logo=neovim&logoColor=white)](https://neovim.io)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-direct.nvim is a buffer-based file manager for Neovim 0.11.7+. It lists a
-directory one line per entry. Rename, create, delete and move files with
-ordinary Vim editing, then `:write` to apply the changes. Every saved change
-can be undone and redone, even after a restart.
+**Edit your filesystem like a text buffer, and undo it after you've saved.**
+
+direct.nvim lists a directory one line per entry. Rename, create, delete and
+move files with ordinary Vim editing, then `:w`. Changed your mind? Press `u`,
+and the files on disk change back, even after you restart Neovim.
 
 <img src="demo/tour.gif" width="684" alt="direct.nvim demo: renaming, creating and deleting files by editing a listing, undoing on disk, opening files and folders, renaming with :s, copying a folder, and staging with Git">
 
-- **Edit with Vim.** Use `cw`, `dd`, `o`, `:s`, macros or anything else, then `:w`.
-- **Browse as a tree.** Expand directories in place with the usual fold keys
-  (`zo`, `zc`, `zR`, …). To move an entry, change its indentation.
+## Why direct.nvim
+
 - **Undo on disk.** `u` and `<C-r>` undo and redo saved renames, creates,
-  deletes and pastes. The history survives restarts.
-- **Yank and paste files.** `yy` and `p` copy files and whole directory trees in
-  the background.
+  deletes and pastes. The history is kept on disk, so it survives restarts.
+- **Edit a whole tree in one save.** Expand folders in place with the fold keys
+  you know (`zo`, `zc`, `zR`), then edit across all of them. To move an entry,
+  change its indentation.
+- **Built not to lose your files.** Deletes go to a trash folder. Renames and
+  moves never replace an existing file. If an edit is ambiguous, or the disk
+  changed under you, the save is refused and nothing is touched. If Neovim dies
+  mid-save, the next start finishes the job or tells you exactly what happened.
+- **Any Vim command works.** `cw`, `dd`, `o`, `:s/_test/_spec/`, macros,
+  visual block: whatever you'd use on text.
 - **Git built in.** Status symbols and colours, a changed-files-only view,
-  stage/unstage/restore keys, and `.gitignore` filtering.
-- **No dependencies.** Pure Lua. Filetype icons are used when mini.icons or
-  nvim-web-devicons is installed.
+  stage, unstage and restore keys, and `.gitignore` filtering.
+- **No dependencies.** Pure Lua. Language servers are told about renames so
+  they can update imports. Filetype icons come from mini.icons or
+  nvim-web-devicons if you have one.
+
+## Try it in 30 seconds
+
+Try it without touching your config. `--clean` skips your own config and
+plugins:
+
+```bash
+git clone --depth 1 https://github.com/987poiuytrewq/direct.nvim /tmp/direct.nvim
+```
+
+```bash
+nvim --clean --cmd 'set rtp^=/tmp/direct.nvim' .
+```
+
+Rename a file, delete a line, `:w`, then press `u`. The undo history goes in
+your normal data directory (`~/.local/share/direct`), so experiment in a
+throwaway folder.
+
+## Installation
+
+Requires **Neovim 0.11.7** or later on Linux, macOS or Windows.
+
+With [lazy.nvim](https://github.com/folke/lazy.nvim). Load it at startup so it
+can take over directories opened from the command line (`nvim .`).
+`version = '*'` follows tagged releases:
+
+```lua
+{ '987poiuytrewq/direct.nvim', version = '*', lazy = false }
+```
+
+With Neovim 0.12's built-in `vim.pack`:
+
+```lua
+vim.pack.add({
+  { src = 'https://github.com/987poiuytrewq/direct.nvim', version = vim.version.range('*') },
+})
+```
+
+With [vim-plug](https://github.com/junegunn/vim-plug):
+
+```vim
+Plug '987poiuytrewq/direct.nvim', { 'tag': '*' }
+```
+
+That's it. `setup()` is optional, and direct.nvim replaces netrw for directory
+buffers automatically. Run `:checkhealth direct` to check your setup.
+
+Optional extras:
+
+- Git, for status and ignore filtering.
+- A [Nerd Font](https://www.nerdfonts.com/) for the default icons. You can turn
+  icons off or replace them.
+- [mini.icons](https://github.com/nvim-mini/mini.nvim/blob/main/readmes/mini-icons.md)
+  or [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons) for
+  per-filetype icons.
+
+> [!NOTE]
+> This README follows the `master` branch. `g?`, `map_mouse_keys`, and the
+> `sort = 'natural'`, comparator and `is_hidden` options arrive in the next
+> release. To use them now, install from `master` (drop `version = '*'`).
+
+## Quick start
+
+1. **Open a directory.** Run `nvim .`, run `:edit some/dir/`, or press `-` in
+   any file to list its directory.
+2. **Move around.** `<CR>` opens the entry under the cursor, `-` goes up to the
+   parent, and `zo` expands a folder in place. Press `g?` any time to see every
+   key.
+3. **Edit the listing, then `:w`.**
+
+   | To…    | Do this                                                     |
+   |--------|-------------------------------------------------------------|
+   | Rename | Change a name, e.g. `old.txt` → `new.txt`                   |
+   | Create | Add a line, e.g. `notes.md` or `reports/2026/summary.md`    |
+   | Delete | Delete the line (the entry goes to trash)                   |
+   | Move   | Re-indent the line under another expanded directory         |
+
+4. **Changed your mind?** Press `u` to undo the filesystem change, and `<C-r>`
+   to redo it.
+
+### Rules for edits
+
+- **Directories end with a separator, files don't.** `archive/` is a directory
+  and `archive` is a file. On Windows the separator is `\` (configurable with
+  `directory_separator`).
+- **Each row keeps a hidden identity.** Editing a name is a rename, a new line
+  is a create, and a removed line is a delete, wherever the line ends up. Swaps
+  and rotations work, and a save that mixes change types is one undo step.
+- **Changes made outside Neovim are kept.** Entries added or removed on disk
+  since the listing was drawn are merged in after the save.
+- **Unclear edits change nothing.** If Direct can't tell what you meant, an
+  edited entry changed on disk, or a destination is taken, the save is refused,
+  the filesystem is left alone, and your edits stay in the buffer. The error
+  has an `E-DIRECT-*` code and, where possible, points at the row. See
+  `:help direct-refusals`.
+
+While a listing has unsaved edits, `u` and `<C-r>` undo and redo the buffer
+text as usual. Once it's saved, they undo and redo the filesystem. By default,
+Direct asks before undoing a change outside the current listing (see
+`undo_confirm`).
+
+<details>
+<summary><b>How saving works</b></summary>
+
+`:write` applies the changes in the background and waits for them to finish;
+cross-filesystem copies show progress. `<C-c>` stops waiting, but the save
+carries on. `:wq` and `:x` finish the save before closing, and Neovim waits for
+pending saves on exit. If Neovim stops mid-operation, the next start completes
+it or reports what was interrupted. See `:help direct.nvim-write`.
+
+If text undo leaves a row Direct can't identify, run `:DirectList!` to discard
+the listing edits and make them again.
+
+</details>
 
 ## How it compares
 
@@ -31,11 +156,11 @@ It's closest to [oil.nvim](https://github.com/stevearc/oil.nvim) and
 [mini.files](https://github.com/nvim-mini/mini.nvim/blob/main/readmes/mini-files.md):
 all three turn a directory into a buffer you edit and save. The differences:
 
+- **Undo after saving.** The others can send deletions to a trash folder, but
+  saved changes can't be undone.
 - **Trees you can edit.** direct.nvim expands folders in place, and one save
   can edit, move and re-indent entries across the whole tree. oil.nvim shows
   one folder per buffer, and mini.files shows folders as columns.
-- **Undo after saving.** The others can send deletions to a trash folder, but
-  saved changes can't be undone.
 - **Git without extensions.** oil.nvim has third-party extensions for Git
   status.
 - **No previews or remote files.** oil.nvim and mini.files preview files, and
@@ -56,111 +181,36 @@ all three turn a directory into a buffer you edit and save. The differences:
 Based on each project's documentation in November 2026; check their docs for
 the latest.
 
-## Requirements
+### Coming from oil.nvim
 
-- Neovim **0.11.7** or later, on Linux, macOS or Windows. Vim is not supported.
-- Git, for status and ignore filtering (optional).
-- A [Nerd Font](https://www.nerdfonts.com/) for the default icons (optional;
-  icons can be turned off or replaced).
-- [mini.icons](https://github.com/nvim-mini/mini.nvim/blob/main/readmes/mini-icons.md)
-  or [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons) for
-  per-filetype icons (optional; without one, files share a generic icon).
+Most habits carry over: `-` goes to the parent directory, `<CR>` opens, and you
+edit then `:w`. The differences to know:
 
-Run `:checkhealth direct` to check your setup.
+- Folders expand in place (`zo`, `zc`, `zR`) instead of opening a new buffer,
+  and you move an entry by changing its indentation.
+- `u` after a save undoes the change on disk. Before a save, it undoes text.
+- Deleted entries can be restored from `:DirectTrash`.
 
-## Stability
-
-**v0.4.0 is a beta** and hasn't yet had a long real-world trial. If you try it,
-please share what worked and what didn't in the
-[feedback issue](https://github.com/987poiuytrewq/direct.nvim/issues/159).
-
-Commands, `setup()` options, `User` events, default mappings and on-disk data
-formats are intended to stay stable through 0.x, but minor releases may still
-change behaviour. Breaking changes, deprecations and migrations are described
-in [CHANGELOG.md](CHANGELOG.md). On-disk formats are treated as user data: a
-format change is versioned and migrated, or refused safely, never silently
-rewritten.
-
-CI runs on Linux, macOS and Windows local disks. Network and FUSE filesystems,
-case-insensitive volume edge cases and very large directories are not covered;
-see `:help direct.nvim-data`.
-
-## Installation
-
-With Neovim's built-in `vim.pack`:
+Both plugins take over directory buffers and the `-` key. To try direct.nvim
+alongside oil.nvim, let one of them own directories, and move the other's `-`:
 
 ```lua
-vim.pack.add({ 'https://github.com/987poiuytrewq/direct.nvim' })
+-- oil.nvim: stop it taking over directory buffers.
+require('oil').setup({ default_file_explorer = false })
+vim.keymap.set('n', '<leader>o', '<Cmd>Oil<CR>')
 ```
 
-With [lazy.nvim](https://github.com/folke/lazy.nvim), load it at startup so it
-can take over directories opened from the command line (`nvim .`).
-`version = '*'` follows tagged releases:
+Or keep oil.nvim on `-` and move direct.nvim's key (this also changes the
+"go to parent" key inside listings):
 
 ```lua
-{ '987poiuytrewq/direct.nvim', version = '*', lazy = false }
+require('direct').setup({ mappings = { list_buffer = '<leader>-' } })
 ```
-
-With [vim-plug](https://github.com/junegunn/vim-plug):
-
-```vim
-Plug '987poiuytrewq/direct.nvim'
-```
-
-`setup()` is optional. direct.nvim replaces netrw for directory buffers
-automatically.
-
-## Quick start
-
-1. Open a directory: run `nvim .`, run `:edit some/dir/`, or press `-` in any
-   file to list its directory.
-2. Move around: `<CR>` opens the entry under the cursor, and `-` goes up to the
-   parent directory.
-3. Edit the listing, then `:w`:
-
-   | To…    | Do this                                                     |
-   |--------|-------------------------------------------------------------|
-   | Rename | Change a name, e.g. `old.txt` → `new.txt`                   |
-   | Create | Add a line, e.g. `notes.md` or `reports/2026/summary.md`    |
-   | Delete | Delete the line (the entry goes to trash)                   |
-   | Move   | Re-indent the line under another expanded directory         |
-
-4. Changed your mind? Press `u` to undo the filesystem change.
-
-### Saving
-
-`:write` applies the changes in the background and waits for them to finish;
-cross-filesystem copies show progress. `<C-c>` stops waiting, but the save
-carries on. `:wq` and `:x` finish the save before closing, and Neovim waits for
-pending saves on exit. If Neovim stops mid-operation, the next start completes
-it or reports what was interrupted. See `:help direct.nvim-write`.
-
-While a listing has unsaved edits, `u` and `<C-r>` undo and redo buffer text.
-Once it's saved, they undo and redo the filesystem. By default, Direct asks
-before undoing changes outside the current listing (see `undo_confirm`).
-
-### Rules for edits
-
-- **Directories end with a separator, files don't.** `archive/` is a directory
-  and `archive` is a file. On Windows the separator is `\` (configurable with
-  `directory_separator`).
-- **Each row keeps a hidden identity.** Editing a name is a rename, a new line
-  is a create, and a removed line is a delete, wherever the line ends up. Swaps
-  and rotations work, and a save that mixes change types is one undo step.
-- **Changes made outside Neovim are kept.** Entries added or removed on disk
-  since the listing was drawn are merged in after the save.
-- **Unclear edits change nothing.** If Direct can't tell what you meant, an
-  edited entry changed on disk, or a destination is taken, the save is refused,
-  the filesystem is left alone, and your edits stay in the buffer. The error
-  has an `E-DIRECT-*` code and, where possible, points at the row. See
-  `:help direct-refusals`.
-
-If text undo leaves a row Direct can't identify, run `:DirectList!` to discard
-the listing edits and make them again.
 
 ## Key mappings
 
-Mappings are local to Direct listings, except the global `-`.
+Mappings are local to Direct listings, except the global `-`. Press `g?` in a
+listing to see the active ones.
 
 | Key                            | Action                                              |
 |--------------------------------|-----------------------------------------------------|
@@ -232,9 +282,80 @@ For your own code, `require('direct').current_entry()` and
 `selected_entries()` return the entry under the cursor and the entries in the
 Visual selection.
 
+## Git
+
+In a Git repository, each row shows its status on the right and changed names
+are coloured to match. Directories show the combined status of their contents,
+and deleted tracked files appear as rows you can restore.
+
+- `gs` shows only changed entries, fully expanded.
+- `gd` shows entries changed between the default branch's merge base and
+  `HEAD`. `:DirectGitDiff --ref {ref}` picks another base, and
+  `--include-uncommitted` adds working-tree changes.
+- `]c` / `[c` jump between changed entries.
+- `ga` stages the entry and `<leader>gu` unstages it.
+- `<leader>gr` restores tracked changes under the entry after asking. The
+  current versions are copied to `:DirectTrash` first, so the restore can be
+  reversed from there.
+- `gi` toggles ignore filtering. It uses Git itself, so nested `.gitignore`
+  files, `.git/info/exclude` and your global excludes all apply. Tracked files
+  are never hidden.
+
+`:DirectRun {cmd}` runs a shell command in the background from the listing's
+directory, replacing each `{}` with the escaped path of the entry under the
+cursor. `:DirectGit` does the same and then refreshes the Git status:
+
+```vim
+:DirectRun wc -l {}
+:DirectGit git log --oneline -5 -- {}
+```
+
+## How safe is it?
+
+direct.nvim is built so that a mistake can be undone:
+
+- Deleted entries go to a trash directory, and undo restores them from there.
+- Files are created, moved and renamed with no-replace operations, so an
+  existing file is never silently overwritten. There is no fallback to a
+  replacing rename.
+- A save is checked against the filesystem before anything changes.
+- Undo history is stored under `$XDG_DATA_HOME/direct` (or
+  `~/.local/share/direct`) and journaled, so an interrupted operation can be
+  finished or reported after a crash.
+- Damaged or unknown history is kept, not overwritten, and blocks filesystem
+  operations until you deal with it. `:DirectHistoryReset` backs it up first.
+- Neovim instances on the same machine share a history lock.
+
+**Limits.** Other programs don't use the lock. No-replace renames are
+implemented for Linux, macOS and Windows; on FreeBSD and other BSDs, and on
+filesystems without the needed rename flag (often NFS, SMB, sshfs and other
+FUSE filesystems, or exFAT on macOS), Direct refuses renames rather than risk
+overwriting. `:help direct.nvim-data` explains exactly what is guaranteed.
+
+### Stability
+
+**direct.nvim is in beta.** Feedback is very welcome: please share what worked
+and what didn't in the
+[feedback issue](https://github.com/987poiuytrewq/direct.nvim/issues/159).
+
+Every change runs through CI on Linux, macOS and Windows, against the minimum
+supported, latest stable and nightly Neovim, with a coverage floor, crash and
+interruption recovery tests, real-process end-to-end scenarios, and fixtures
+that check data written by older releases is still read correctly.
+
+Commands, `setup()` options, `User` events, default mappings and on-disk data
+formats are intended to stay stable through 0.x, but minor releases may still
+change behaviour. Breaking changes, deprecations and migrations are described
+in [CHANGELOG.md](CHANGELOG.md). On-disk formats are treated as user data: a
+format change is versioned and migrated, or refused safely, never silently
+rewritten.
+
+Network and FUSE filesystems, case-insensitive volume edge cases and very
+large directories are not covered by CI; see `:help direct.nvim-data`.
+
 ## Configuration
 
-These are the defaults:
+`setup()` is optional. These are the defaults:
 
 ```lua
 require('direct').setup({
@@ -291,7 +412,8 @@ require('direct').setup({
 `setup()` can be called more than once; each call replaces the previous
 options, and unknown or invalid options are reported as errors.
 
-A few options take more than a value:
+<details>
+<summary><b>Options that take more than a value</b></summary>
 
 - `sort` can be a comparator that receives `{ name, type }` records.
 - `is_hidden(name, path, type)` customises hidden entries when
@@ -304,9 +426,10 @@ A few options take more than a value:
   `open({ split = 'vertical' })` opens the entry in a split (also
   `'horizontal'` or `'tab'`).
 
-`:help direct.nvim` describes every option in full.
+</details>
 
-### Highlights
+<details>
+<summary><b>Highlights</b></summary>
 
 Every highlight group links to a standard group, so it follows your colour
 scheme. Override one with `vim.api.nvim_set_hl()`:
@@ -321,70 +444,10 @@ scheme. Override one with `vim.api.nvim_set_hl()`:
 
 `:help direct.nvim` lists every group.
 
-## Git
+</details>
 
-In a Git repository, each row shows its status on the right and changed names
-are coloured to match. Directories show the combined status of their contents,
-and deleted tracked files appear as rows you can restore.
-
-- `gs` shows only changed entries, fully expanded.
-- `gd` shows entries changed between the default branch's merge base and
-  `HEAD`. `:DirectGitDiff --ref {ref}` picks another base, and
-  `--include-uncommitted` adds working-tree changes.
-- `]c` / `[c` jump between changed entries.
-- `ga` stages the entry and `<leader>gu` unstages it.
-- `<leader>gr` restores tracked changes under the entry after asking. The
-  current versions are copied to `:DirectTrash` first, so the restore can be
-  reversed from there.
-- `gi` toggles ignore filtering. It uses Git itself, so nested `.gitignore`
-  files, `.git/info/exclude` and your global excludes all apply. Tracked files
-  are never hidden.
-
-### Run commands on entries
-
-`:DirectRun {cmd}` runs a shell command in the background from the listing's
-directory, replacing each `{}` with the escaped path of the entry under the
-cursor. `:DirectGit` does the same and then refreshes the Git status:
-
-```vim
-:DirectRun wc -l {}
-:DirectGit git log --oneline -5 -- {}
-```
-
-## LSP integration
-
-Renames, creates and deletes are reported to language servers that support
-`workspace/*Files` file operations. Before a rename, servers are asked through
-`willRenameFiles`, so they can update imports before the file moves.
-
-## Events
-
-direct.nvim fires `User` autocmds you can hook into:
-
-`DirectListPost`, `DirectSyncPre`, `DirectSyncPost`, `DirectUndoPost`,
-`DirectRedoPost`, `DirectPastePost`, `DirectTrashPost`,
-`DirectHistoryResetPost` and `DirectGitRestorePost`.
-
-Each callback receives a copy of the event `data`, such as the listing `root`
-and the planned `actions`:
-
-```lua
-vim.api.nvim_create_autocmd('User', {
-  pattern = 'DirectSyncPost',
-  callback = function(event)
-    if event.data.success then
-      print('Synced', event.data.root, #event.data.actions, 'actions')
-    end
-  end,
-})
-```
-
-A `DirectSyncPre` handler can cancel the save with
-`require('direct.events').cancel(event.data, 'reason')`. Sync handlers run
-while the history lock is held, so keep them fast and don't start another
-Direct operation from them. `:help direct.nvim` documents each event's fields.
-
-## Commands
+<details>
+<summary><b>Commands</b></summary>
 
 | Command                    | Description                                           |
 |----------------------------|-------------------------------------------------------|
@@ -414,7 +477,10 @@ Direct operation from them. `:help direct.nvim` documents each event's fields.
 The `!` on the list commands discards that listing's unsaved edits. Without it,
 re-listing a modified listing is refused, so edits are never silently lost.
 
-### Trash and history
+</details>
+
+<details>
+<summary><b>Trash and history</b></summary>
 
 `:DirectTrash` opens a read-only list of deleted entries. Press `r` or `<CR>`
 to restore one, or use `:DirectTrash restore {id}` and `:DirectTrash empty`.
@@ -426,30 +492,46 @@ longer be applied (for example, its source was removed outside Neovim),
 `:DirectHistory drop` discards just that step, and the error message suggests
 it.
 
-## How safe is it?
+</details>
 
-direct.nvim is built so that a mistake can be undone:
+<details>
+<summary><b>LSP integration</b></summary>
 
-- Deleted entries go to a trash directory, and undo restores them from there.
-- Files are created, moved and renamed with no-replace operations, so an
-  existing file is never silently overwritten. There is no fallback to a
-  replacing rename.
-- A save is checked against the filesystem before anything changes.
-- Undo history is stored under `$XDG_DATA_HOME/direct` (or
-  `~/.local/share/direct`) and journaled, so an interrupted operation can be
-  finished or reported after a crash.
-- Damaged or unknown history is kept, not overwritten, and blocks filesystem
-  operations until you deal with it. `:DirectHistoryReset` backs it up first.
-- Neovim instances on the same machine share a history lock.
+Renames, creates and deletes are reported to language servers that support
+`workspace/*Files` file operations. Before a rename, servers are asked through
+`willRenameFiles`, so they can update imports before the file moves.
 
-**Limits.** Other programs don't use the lock. No-replace renames are
-implemented for Linux, macOS and Windows; on FreeBSD and other BSDs, and on
-filesystems without the needed rename flag (often NFS, SMB, sshfs and other
-FUSE filesystems, or exFAT on macOS), Direct refuses renames rather than risk
-overwriting. `:help direct.nvim-data` explains exactly what is guaranteed.
+</details>
 
-Don't run a release older than v0.4.0 at the same time as this one:
-it uses a different lock file, so the two won't coordinate.
+<details>
+<summary><b>Events</b></summary>
+
+direct.nvim fires `User` autocmds you can hook into:
+
+`DirectListPost`, `DirectSyncPre`, `DirectSyncPost`, `DirectUndoPost`,
+`DirectRedoPost`, `DirectPastePost`, `DirectTrashPost`,
+`DirectHistoryResetPost` and `DirectGitRestorePost`.
+
+Each callback receives a copy of the event `data`, such as the listing `root`
+and the planned `actions`:
+
+```lua
+vim.api.nvim_create_autocmd('User', {
+  pattern = 'DirectSyncPost',
+  callback = function(event)
+    if event.data.success then
+      print('Synced', event.data.root, #event.data.actions, 'actions')
+    end
+  end,
+})
+```
+
+A `DirectSyncPre` handler can cancel the save with
+`require('direct.events').cancel(event.data, 'reason')`. Sync handlers run
+while the history lock is held, so keep them fast and don't start another
+Direct operation from them. `:help direct.nvim` documents each event's fields.
+
+</details>
 
 ## Documentation
 
@@ -460,13 +542,15 @@ This README is an overview. The full reference is in Neovim:
 ```
 
 It covers every command, option, mapping, highlight group and event, the Lua
-API, the edit and refusal rules, the data directory layout, and how to upgrade
-from the old Python version.
+API, the edit and refusal rules, and the data directory layout. Upgrade notes
+are in [CHANGELOG.md](CHANGELOG.md).
 
-## Development
+## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, tests, coverage,
-the release checklist and demo recording.
+Bug reports, ideas and pull requests are welcome. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for development setup, tests, coverage, the
+release checklist and demo recording, and [SECURITY.md](SECURITY.md) to report
+a vulnerability privately.
 
 ## License
 

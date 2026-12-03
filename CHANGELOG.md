@@ -17,6 +17,9 @@ Notable changes to direct.nvim are documented here. Versions follow
 
 ### Changed
 
+- Reorganise the README for new users: lead with filesystem undo and safety,
+  add a no-install trial, a guide for oil.nvim users and badges, and collapse
+  reference sections.
 - Report all invalid options from one `setup()` call together in a single error
   notification.
 - Give save preflight refusals stable `E-DIRECT-*` codes, plain-language fixes,

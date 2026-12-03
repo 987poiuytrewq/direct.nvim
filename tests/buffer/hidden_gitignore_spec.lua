@@ -510,7 +510,7 @@ H.describe('hidden and Git-ignore filtering', function()
     require('direct.config').setup({
       map_default_keys = false,
       respect_gitignore = true,
-      git = { enabled = false, ignore_timeout_ms = 5000 },
+      git = { enabled = false },
     })
 
     vim.api.nvim_buf_set_lines(0, -1, -1, false, { 'new.txt' })
@@ -539,7 +539,7 @@ H.describe('hidden and Git-ignore filtering', function()
     require('direct.config').setup({
       map_default_keys = false,
       respect_gitignore = true,
-      git = { enabled = false, ignore_timeout_ms = 5000 },
+      git = { enabled = false },
     })
     H.assert_not_nil(listing, 'initial timeout leaves a listing available')
     H.assert_true(vim.b.direct_gitignore_timed_out, 'unfiltered state is visibly marked')
@@ -571,7 +571,7 @@ H.describe('hidden and Git-ignore filtering', function()
     require('direct.config').setup({
       map_default_keys = false,
       respect_gitignore = true,
-      git = { enabled = false, ignore_timeout_ms = 5000 },
+      git = { enabled = false },
     })
     H.assert_true(vim.b.direct_gitignore_timed_out, 'the initial listing is unfiltered')
 

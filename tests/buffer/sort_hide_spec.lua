@@ -125,7 +125,7 @@ H.describe('buffer: configurable sort and hidden rules', function()
       listing_with(root, {
         show_hidden = false,
         respect_gitignore = true,
-        git = { enabled = false, ignore_timeout_ms = 5000 },
+        git = { enabled = false },
         is_hidden = function(name, path, kind)
           received[name] = { path = path, kind = kind }
           if name == '__pycache__' then return true end

@@ -101,7 +101,7 @@ H.describe('asynchronous Git status', function()
     local root = H.mkdir(sb.root, 'repo')
     init_repo(root)
     H.mkfile(root, 'tracked.txt', { 'changed' })
-    require('direct.config').setup({ git = { timeout_ms = 2000 } })
+    require('direct.config').setup({})
     local git_ns = vim.api.nvim_create_namespace('direct-listing-git-status')
     local function git_marks() return #vim.api.nvim_buf_get_extmarks(0, git_ns, 0, -1, {}) end
 

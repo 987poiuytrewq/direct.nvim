@@ -601,6 +601,22 @@ local function clear_foreign_autocmds()
   end
 end
 
+-- Tests that run real Git get generous Git deadlines. The shipped defaults
+-- (200 ms for Git-ignore queries, 1 s for status) are tuned for a responsive
+-- editor; on a loaded CI runner, starting a real Git process alone can exceed
+-- them and turn an unrelated test into a timeout flake. A deadline is only a
+-- ceiling, so this costs nothing while Git is fast. Tests of timeout handling
+-- set their own short deadline and replace Git with an instant fake; the
+-- config specs reload the config modules, so they still see the shipped values.
+M.TEST_GIT_TIMEOUT_MS = 10000
+
+local function use_test_git_timeouts(config)
+  for _, git in ipairs({ config.defaults.git, config.options.git }) do
+    git.timeout_ms = M.TEST_GIT_TIMEOUT_MS
+    git.ignore_timeout_ms = M.TEST_GIT_TIMEOUT_MS
+  end
+end
+
 -- Clear foreign autocmds, then re-source plugin/direct.lua so its own autocmds
 -- are re-registered after the reset.
 local function reset_runtime()
@@ -611,6 +627,7 @@ local function reset_runtime()
   local config = require('direct.config')
   config.defaults.directory_separator = '/'
   config.options.directory_separator = '/'
+  use_test_git_timeouts(config)
 end
 
 local function reset_options()
@@ -667,6 +684,7 @@ function M._begin_test()
   local config = require('direct.config')
   config.defaults.directory_separator = '/'
   config.options.directory_separator = '/'
+  use_test_git_timeouts(config)
   -- Keep existing specs focused on their feature by opting out of the new
   -- default presentation. Collapse-specific specs opt in explicitly.
   config.options.collapse_single_entry_directories = false

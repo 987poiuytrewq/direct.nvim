@@ -602,7 +602,7 @@ local function clear_foreign_autocmds()
 end
 
 -- Tests that run real Git get generous Git deadlines. The shipped defaults
--- (200 ms for Git-ignore queries, 1 s for status) are tuned for a responsive
+-- (200 ms for Git-ignore queries and ref completion, 1 s for status) are tuned for a responsive
 -- editor; on a loaded CI runner, starting a real Git process alone can exceed
 -- them and turn an unrelated test into a timeout flake. A deadline is only a
 -- ceiling, so this costs nothing while Git is fast. Tests of timeout handling
@@ -615,6 +615,7 @@ local function use_test_git_timeouts(config)
     git.timeout_ms = M.TEST_GIT_TIMEOUT_MS
     git.ignore_timeout_ms = M.TEST_GIT_TIMEOUT_MS
   end
+  require('direct.git_commands')._ref_completion_timeout_ms = M.TEST_GIT_TIMEOUT_MS
 end
 
 -- Clear foreign autocmds, then re-source plugin/direct.lua so its own autocmds

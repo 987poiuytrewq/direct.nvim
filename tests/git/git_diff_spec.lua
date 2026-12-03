@@ -329,6 +329,9 @@ H.describe('Git branch diff filter', function()
   end)
 
   H.it('bounds the Git wait used by ref completion', function()
+    local git_commands = require('direct.git_commands')
+    -- Drop the harness's generous deadline to check the shipped one.
+    H.stub(git_commands, '_ref_completion_timeout_ms', nil)
     local sb = H.sandbox()
     local root = make_repo(sb)
     require('direct').list(root)
@@ -347,6 +350,7 @@ H.describe('Git branch diff filter', function()
     vim.system = original_system
 
     H.assert_eq(refs, {}, 'a Git timeout returns no candidates')
+    H.assert_eq(git_commands.REF_COMPLETION_TIMEOUT_MS, 200, 'completion ships a 200 ms deadline')
     H.assert_eq(wait_timeout, 200, 'completion uses the short independent deadline')
   end)
 

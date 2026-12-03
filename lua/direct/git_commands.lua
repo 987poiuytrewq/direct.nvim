@@ -4,7 +4,12 @@ local M = {}
 local ui = require('direct.ui')
 local paths = require('direct.paths')
 
-local REF_COMPLETION_TIMEOUT_MS = 200
+-- Ref completion runs while the user types, so it waits only briefly for Git.
+M.REF_COMPLETION_TIMEOUT_MS = 200
+-- Test seam: when set, replaces the deadline above (the test harness raises it
+-- so a slow CI runner does not turn real-Git completion specs into timeouts).
+---@type integer?
+M._ref_completion_timeout_ms = nil
 local REF_COMPLETION_CACHE_MS = 3000
 local MAX_DIRECTORY_COMPLETIONS = 200
 local ref_cache
@@ -173,7 +178,9 @@ local function ref_completions(arg_lead, cmdline, cursor_pos)
       { text = true }
     )
     if not ok or not process then return {} end
-    local waited, result = pcall(function() return process:wait(REF_COMPLETION_TIMEOUT_MS) end)
+    local waited, result = pcall(
+      function() return process:wait(M._ref_completion_timeout_ms or M.REF_COMPLETION_TIMEOUT_MS) end
+    )
     if not waited or not result or result.code ~= 0 then return {} end
 
     refs = {}

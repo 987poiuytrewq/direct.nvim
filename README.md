@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  Rename, move, create and delete files with the Vim you already know.<br>
-  Save with <code>:w</code>. Undo with <code>u</code>, even after a restart.
+  A file manager that works like the editor you already know.<br>
+  Make big changes with confidence, and take them back if you need to.
 </p>
 
 <p align="center">

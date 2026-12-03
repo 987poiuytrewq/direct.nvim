@@ -153,10 +153,16 @@ local function update_git_view_indicator(bufnr, state)
         vim.api.nvim_strwidth(symbols.staged or '')
       ) * 2 + 2
     end
+    -- virt_text_win_col counts from the first text column, so leave out the
+    -- number, sign and fold columns (textoff) as well as the status symbols.
+    local winid = vim.fn.bufwinid(bufnr)
+    if winid == -1 then winid = vim.api.nvim_get_current_win() end
+    local wininfo = vim.fn.getwininfo(winid)[1]
+    local text_width = wininfo.width - wininfo.textoff
     vim.api.nvim_buf_set_extmark(bufnr, git_view_namespace, 0, 0, {
       virt_text = { { label, 'Comment' } },
       virt_text_pos = 'right_align',
-      virt_text_win_col = math.max(0, vim.api.nvim_win_get_width(0) - status_width - vim.api.nvim_strwidth(label)),
+      virt_text_win_col = math.max(0, text_width - status_width - vim.api.nvim_strwidth(label)),
       hl_mode = 'combine',
       priority = 200,
     })

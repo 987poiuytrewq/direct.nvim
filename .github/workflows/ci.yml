@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   lint:
-    name: Lint and type-check public Lua API
+    name: Lint and type-check Lua
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -46,8 +46,10 @@ jobs:
             echo 'Initializing the first per-file coverage baseline.'
           fi
 
-      - name: Test per-file coverage policy
-        run: python3 tests/test_coverage_policy.py
+      - name: Test coverage policy
+        run: |
+          python3 tests/test_coverage_policy.py
+          NVIM='nvim' nvim --headless -l tests/run.lua coverage_policy_spec
 
       - name: Install Lua and LuaRocks
         run: |

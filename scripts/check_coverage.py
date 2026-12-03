@@ -90,11 +90,44 @@ def tracked_source_files(repo_root: Path, source_roots: list[str]) -> list[str]:
     )
 
 
+def applicable_source_files(source_files: list[str], platform: str) -> list[str]:
+    """Keep only files applicable to the runner evaluating coverage."""
+    is_windows = platform.lower().startswith("windows")
+    normalized = [path.replace("\\", "/") for path in source_files]
+    if is_windows:
+        excluded = {
+            "lua/direct/platform/posix.lua",
+            "lua/direct/platform/linux.lua",
+            "lua/direct/platform/darwin.lua",
+        }
+    elif platform.lower().startswith("linux"):
+        excluded = {
+            "lua/direct/platform/windows.lua",
+            "lua/direct/platform/darwin.lua",
+        }
+    else:
+        excluded = {
+            "lua/direct/platform/windows.lua",
+            "lua/direct/platform/linux.lua",
+        }
+    return [path for path in normalized if path not in excluded]
+
+
+def applicable_report_files(
+    files: dict[str, dict[str, float | int]],
+    source_files: list[str],
+    platform: str,
+) -> dict[str, dict[str, float | int]]:
+    """Keep measured rows for applicable tracked sources, preserving Total separately."""
+    applicable = set(applicable_source_files(source_files, platform))
+    return {path: row for path, row in files.items() if path in applicable}
+
+
 def check_baseline_transition(
     previous: dict[str, Any],
     current: dict[str, Any],
 ) -> list[str]:
-    """Reject weaker floors, lower exception figures, and allowlist growth."""
+    """Reject weaker file and total coverage floors."""
     errors: list[str] = []
     try:
         previous_floor = float(previous["file_floor"])
@@ -135,25 +168,6 @@ def check_baseline_transition(
                 f"{platform}: total floor decreased from {old_total:.2f}% to {new_total:.2f}%"
             )
 
-        old_allowlist = old_profile.get("allowlist", {})
-        new_allowlist = new_profile.get("allowlist", {})
-        if not isinstance(old_allowlist, dict) or not isinstance(new_allowlist, dict):
-            errors.append(f"{platform}: allowlists must be objects")
-            continue
-        for path in sorted(set(new_allowlist) - set(old_allowlist)):
-            errors.append(f"{platform}: allowlist grew with new exception {path}")
-        for path in sorted(set(old_allowlist) & set(new_allowlist)):
-            try:
-                old_coverage = float(old_allowlist[path])
-                new_coverage = float(new_allowlist[path])
-            except (TypeError, ValueError):
-                errors.append(f"{platform}: invalid allowlist coverage for {path}")
-                continue
-            if new_coverage < old_coverage:
-                errors.append(
-                    f"{platform}: allowlist coverage decreased for {path} "
-                    f"from {old_coverage:.2f}% to {new_coverage:.2f}%"
-                )
     return errors
 
 
@@ -165,6 +179,9 @@ def evaluate(
     repo_root: Path | None = None,
 ) -> tuple[list[tuple[str, dict[str, float | int], str]], list[str], float]:
     files, total = parse_summary(summary_text, repo_root)
+    if source_files is not None:
+        source_files = applicable_source_files(source_files, platform)
+        files = applicable_report_files(files, source_files, platform)
     files = add_unreported_sources(files, source_files or [])
     errors: list[str] = []
     profile = policy.get("platforms", {}).get(platform)
@@ -184,55 +201,17 @@ def evaluate(
     except (KeyError, TypeError, ValueError) as error:
         return [], [f"invalid coverage policy for platform {platform!r}: {error}"], total
 
-    allowlist = profile.get("allowlist", {})
-    if not isinstance(allowlist, dict):
-        return [], [f"allowlist for platform {platform!r} must be an object"], total
-
     rows: list[tuple[str, dict[str, float | int], str]] = []
     for path, row in sorted(files.items(), key=lambda item: (float(item[1]["coverage"]), item[0])):
         coverage = float(row["coverage"])
-        baseline = allowlist.get(path)
         if coverage < floor:
-            if baseline is None:
-                state = "below floor"
-                errors.append(
-                    f"{path}: {coverage:.2f}% is below the {floor:.2f}% floor and is not allowlisted"
-                )
-            else:
-                try:
-                    baseline = round(float(baseline), 2)
-                except (TypeError, ValueError):
-                    state = "invalid baseline"
-                    errors.append(f"{path}: allowlist baseline must be a coverage percentage")
-                else:
-                    if baseline >= floor:
-                        state = "invalid baseline"
-                        errors.append(
-                            f"{path}: allowlist baseline {baseline:.2f}% must be below the {floor:.2f}% floor"
-                        )
-                    elif coverage < baseline:
-                        state = f"regressed (baseline {baseline:.2f}%)"
-                        errors.append(
-                            f"{path}: coverage fell from allowlisted {baseline:.2f}% to {coverage:.2f}%"
-                        )
-                    elif coverage > baseline:
-                        state = f"improved (raise baseline from {baseline:.2f}%)"
-                        errors.append(
-                            f"{path}: coverage rose from allowlisted {baseline:.2f}% to {coverage:.2f}%; "
-                            "raise the baseline or remove the entry if it reaches the floor"
-                        )
-                    else:
-                        state = f"allowlisted at {baseline:.2f}%"
+            state = "below floor"
+            errors.append(
+                f"{path}: {coverage:.2f}% is below the {floor:.2f}% floor"
+            )
         else:
             state = "at/above floor"
-            if path in allowlist:
-                errors.append(
-                    f"{path}: coverage reached {coverage:.2f}%; remove its stale allowlist entry"
-                )
         rows.append((path, row, state))
-
-    for path in sorted(set(allowlist) - set(files)):
-        errors.append(f"{path}: stale allowlist entry; file is missing from this platform's report")
 
     if total < total_floor:
         errors.append(f"total coverage {total:.2f}% is below the {total_floor:.2f}% platform floor")
@@ -300,9 +279,13 @@ def main(argv: list[str] | None = None) -> int:
 
         summary_text = args.summary.read_text(encoding="utf-8")
         root = Path(__file__).resolve().parents[1]
-        source_files = tracked_source_files(root, policy.get("source_roots", []))
+        source_files = applicable_source_files(
+            tracked_source_files(root, policy.get("source_roots", [])),
+            args.platform,
+        )
         if args.report_only:
             files, total = parse_summary(summary_text, root)
+            files = applicable_report_files(files, source_files, args.platform)
             files = add_unreported_sources(files, source_files)
             rows = [
                 (path, row, "informational")

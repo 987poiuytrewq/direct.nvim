@@ -41,7 +41,7 @@ For coverage, `make coverage` fetches
 
 ```sh
 make coverage          # writes coverage/index.html and coverage/summary.out
-make coverage-check    # fails below 86% total coverage (override with COVERAGE_MIN)
+make coverage-check    # fails below 90% total coverage (override with COVERAGE_MIN)
 make coverage-summary  # writes coverage/summary.md
 ```
 

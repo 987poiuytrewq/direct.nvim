@@ -426,7 +426,10 @@ H.describe('hidden and Git-ignore filtering', function()
 
     H.capture_messages()
     local started = vim.uv.hrtime()
-    local listing = require('direct').list(root)
+    local listing
+    local query_ok, query_err = xpcall(function() listing = require('direct').list(root) end, debug.traceback)
+    vim.system = original_system
+    if not query_ok then error(query_err, 0) end
     local elapsed_ms = (vim.uv.hrtime() - started) / 1000000
     H.assert_not_nil(listing, 'a Git-ignore timeout does not fail the listing')
     H.assert_true(elapsed_ms < 500, 'the Git-ignore timeout is bounded')
@@ -446,7 +449,6 @@ H.describe('hidden and Git-ignore filtering', function()
       warnings,
       'repeated timeouts in one repository do not repeat the warning'
     )
-    vim.system = original_system
     require('direct.config').setup({
       map_default_keys = false,
       respect_gitignore = true,
@@ -454,9 +456,9 @@ H.describe('hidden and Git-ignore filtering', function()
     })
 
     vim.api.nvim_buf_set_lines(0, -1, -1, false, { 'new.txt' })
-    local ok, err = listing:sync()
-    H.assert_true(ok, 'sync retries the ignore snapshot after Git is available: ' .. tostring(err))
-    H.assert_nil(err, 'the recovered ignore query has no error')
+    local synced, sync_err = listing:sync()
+    H.assert_true(synced, 'sync retries the ignore snapshot after Git is available: ' .. tostring(sync_err))
+    H.assert_nil(sync_err, 'the recovered ignore query has no error')
     H.assert_true(H.exists(root, 'new.txt'), 'the visible edit is saved')
   end)
 

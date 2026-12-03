@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="demo/readme-banner.png" width="1184" alt="direct.nvim: Edit a directory like any other buffer, then :w. Changed your mind? Press u. A Neovim listing with folders expanded, files renamed, one deleted and one added, and :w typed to apply them.">
+  <img src="demo/readme-banner.png" width="1184" alt="direct.nvim: Organise files as fast as you edit text. Undo, even after saving. A Neovim listing with folders expanded, files renamed, one deleted and one added, and :w typed to apply them.">
 </p>
 
 <p align="center">

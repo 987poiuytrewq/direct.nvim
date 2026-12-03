@@ -68,8 +68,12 @@ function M.acquire_file_lock(path)
   local loaded, ffi = pcall(require, 'ffi')
   if not loaded then return nil, 'same-host history locking requires LuaJIT FFI' end
   local source = debug.getinfo(1, 'S').source
-  local declared, declaration_err = require('direct.platform.ffi_declarations').load(ffi, source, 'posix.h', 'direct_posix_ffi_declarations')
-  if not declared then return nil, 'same-host history locking requires POSIX FFI declarations: ' .. tostring(declaration_err) end
+  local declarations = require('direct.platform.ffi_declarations')
+  local declared, declaration_err = declarations.load(ffi, source, 'posix.h', 'direct_posix_ffi_declarations')
+  if not declared then
+    local message = 'same-host history locking requires POSIX FFI declarations: '
+    return nil, message .. tostring(declaration_err)
+  end
   local fd, open_err = vim.uv.fs_open(path, 'a', 384)
   if not fd then return nil, tostring(open_err or 'could not open history lock') end
   if ffi.C.flock(fd, 2 + 4) ~= 0 then

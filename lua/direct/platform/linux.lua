@@ -17,7 +17,8 @@ local function get_ffi()
   if not loaded then return nil end
   ffi = module
   local source = debug.getinfo(1, 'S').source
-  local declared, declaration_err = require('direct.platform.ffi_declarations').load(ffi, source, 'linux.h', 'direct_linux_ffi_declarations')
+  local declarations = require('direct.platform.ffi_declarations')
+  local declared, declaration_err = declarations.load(ffi, source, 'linux.h', 'direct_linux_ffi_declarations')
   if not declared then
     ffi = nil
     return nil, tostring(declaration_err)
@@ -38,7 +39,9 @@ function M.rename_noreplace(src, dst)
   local message = err_ok and err or ('errno ' .. tostring(code))
   if code == 17 then return nil, 'destination exists: ' .. dst, 'EEXIST' end
   if code == 18 then return nil, 'EXDEV: ' .. tostring(message), 'EXDEV' end
-  if M.is_unsupported_rename_errno(code) then return nil, 'safe no-replace renames are not supported on this filesystem', 'ENOREPLACE' end
+  local unsupported = M.is_unsupported_rename_errno(code)
+  local unsupported_message = 'safe no-replace renames are not supported on this filesystem'
+  if unsupported then return nil, unsupported_message, 'ENOREPLACE' end
   return nil, tostring(message), code
 end
 

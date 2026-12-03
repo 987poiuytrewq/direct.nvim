@@ -600,23 +600,52 @@ H.describe('history reversal refusals and recovery', function()
     H.assert_eq(done.err, 'action failed or all paste entries were skipped')
   end)
 
-  H.it('notifies when a paste partially completes', function()
+  H.it('persists completed paste entries after a partial async reversal', function()
     local state = default_state()
-    local reversal = { name = 'p', renames = { { src = 'a.txt', dst = 'b.txt' } } }
+    local reversal = { name = 'p', renames = {} }
+    local transaction = { pending = vim.NIL, completed = { { src = 'a.txt', dst = 'b.txt' } } }
+    local journal_writes = 0
+    local committed
     local env = make_env({
       state = state,
       action = {
         reverse = function() return reversal end,
-        execute_async = function(_, complete)
+        serialize = function(action)
+          if action == reversal and #reversal.renames > 0 then return 'paste-inverse' end
+          return 'original-record'
+        end,
+        execute_async = function(action, complete)
+          action.renames = { { src = 'a.txt', dst = 'b.txt' } }
           complete(false, { name = 'p' }, 'one entry failed')
           return true
         end,
       },
+      owner = {
+        start_paste_reverse = function()
+          return { transaction = transaction, transaction_path = state.transaction_path }
+        end,
+        recovery = {
+          settle_paste_pending = function() return transaction.completed end,
+        },
+        write_paste_journal = function()
+          journal_writes = journal_writes + 1
+          return true
+        end,
+        commit_stacks = function(_, _, _, undo, redo)
+          committed = { undo = undo, redo = redo }
+          return true
+        end,
+      },
     })
-    local result, _, done = run_async(env, 'undo', preflighted(state))
-    H.assert_true(result, 'the async attempt started before the paste partially completed')
-    H.assert_eq(done.result, reversal)
-    H.assert_nil(done.err)
+    local result, err, done = run_async(env, 'undo', preflighted(state))
+    H.assert_true(result, 'the async reversal starts')
+    H.assert_nil(err)
+    H.assert_true(done.called)
+    H.assert_eq(done.result, reversal, 'the partially reversed paste is returned')
+    H.assert_nil(done.err, 'the history transition is committed')
+    H.assert_eq(journal_writes, 1, 'the completed paste journal is persisted')
+    H.assert_eq(committed.undo, { HEADER }, 'undo is cleared after the reversal')
+    H.assert_eq(committed.redo[#committed.redo], 'paste-inverse', 'the inverse is written to redo history')
     H.assert_true(messages_with(env.messages, 'Partially completed undo action: one entry failed'))
   end)
 

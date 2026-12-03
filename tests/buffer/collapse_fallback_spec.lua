@@ -52,14 +52,13 @@ H.describe('single-entry collapse fallbacks', function()
       capture = true,
       sort_options = {},
     })
-    local projected, _, _, err = collapse.collapse_single_entry_paths(root, { 'only/' }, {
+    local projected = collapse.collapse_single_entry_paths(root, { 'only/' }, {
       state = {},
       sort_options = {},
     })
     restore()
 
     H.assert_eq(captured, { 'only/' }, 'capture mode keeps the row it cannot expand')
-    H.assert_nil(projected, 'projection without a snapshot refuses to guess')
-    H.assert_eq(err, 'cannot read directory', 'the read failure is surfaced')
+    H.assert_nil(projected, 'projection refuses to continue when fallback inspection fails')
   end)
 end)

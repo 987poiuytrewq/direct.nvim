@@ -277,29 +277,46 @@ local function reload_clean_buffer()
   return true
 end
 
-local function wait_for_buffer_save(bufnr, listing_buffer)
-  local completed, result, sync_err, sync_detail = false, nil, nil, nil
-  pending.enqueue_save(bufnr, function(done)
-    if not vim.api.nvim_buf_is_valid(bufnr) then
-      done(nil, 'listing buffer was closed before its queued save could start')
-      return true
-    end
-    vim.api.nvim_buf_call(bufnr, function()
-      local started, start_err = listing_buffer:sync_async(done)
-      if not started then done(nil, start_err) end
-    end)
+local function start_queued_buffer_save(bufnr, listing_buffer, done)
+  if not vim.api.nvim_buf_is_valid(bufnr) then
+    done(nil, 'listing buffer was closed before its queued save could start')
     return true
-  end, function(ok, err, detail)
-    completed, result, sync_err, sync_detail = true, ok, err, detail
+  end
+  vim.api.nvim_buf_call(bufnr, function()
+    local started, start_err = listing_buffer:sync_async(done)
+    if not started then done(nil, start_err) end
   end)
-  while not completed do
-    local _, wait_err = vim.wait(60000, function() return completed end, 10)
+  return true
+end
+
+local function finish_buffer_save(ok, err, detail, result)
+  result.completed, result.ok, result.err, result.detail = true, ok, err, detail
+end
+
+local function wait_for_buffer_save(result)
+  while not result.completed do
+    local _, wait_err = vim.wait(60000, function() return result.completed end, 10)
     if wait_err == -2 then
       ui.notify('direct: stopped waiting for the save; it continues in the background', vim.log.levels.INFO)
       return
     end
   end
-  if result == nil then error(sync_detail or sync_err or 'direct sync refused') end
+  if result.ok == nil then error(result.detail or result.err or 'direct sync refused') end
+end
+
+local function enqueue_buffer_save(bufnr, listing_buffer)
+  local result = { completed = false }
+  pending.enqueue_save(
+    bufnr,
+    function(done) return start_queued_buffer_save(bufnr, listing_buffer, done) end,
+    function(ok, err, detail) finish_buffer_save(ok, err, detail, result) end
+  )
+  return result
+end
+
+local function complete_buffer_save(bufnr, listing_buffer)
+  local result = enqueue_buffer_save(bufnr, listing_buffer)
+  wait_for_buffer_save(result)
 end
 
 local function handle_buffer_write(bufnr)
@@ -309,7 +326,7 @@ local function handle_buffer_write(bufnr)
     pending.refuse('sync')
     return
   end
-  return wait_for_buffer_save(bufnr, M.restore())
+  return complete_buffer_save(bufnr, M.restore())
 end
 
 local function install_buffer_autocmds(bufnr, generation)

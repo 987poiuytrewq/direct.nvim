@@ -309,8 +309,18 @@ find_row "re"
 key "ga"
 after 800
 
-# 9. Back to the full listing.
+# 9. Compare the branch with main: only what its commits changed.
 key "gs"
+wait_for {LICENSE}
+after 600
+caption "See what this branch changed since main" "gd"
+after 600
+key "gd"
+wait_for {commands\.lua}
+after 2200
+
+# 10. Back to the full listing.
+key "gd"
 wait_for {LICENSE}
 caption "direct.nvim: edit your filesystem like a buffer" ":help direct.nvim" 1
 after 2000

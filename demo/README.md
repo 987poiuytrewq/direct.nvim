@@ -6,8 +6,9 @@ of the project README.
 ## The tour
 
 The tour works on a small Neovim plugin project, `~/my-plugin`. It's a Git
-repository with a couple of changed files, so Git status shows from the first
-frame, and its `build/` and `debug.log` are ignored and so hidden.
+repository on a feature branch, `add-commands`, with one commit on top of
+`main` and a couple of uncommitted changes, so Git status shows from the first
+frame. Its `build/` and `debug.log` are ignored and so hidden.
 
 It starts straight in with a file operation. Each scene has a caption card
 naming what's happening. Under the title, each key appears as a key cap at
@@ -30,7 +31,9 @@ keystroke overlay:
    "already exists" prompt names the copy `examples/advanced/`.
 8. **See what changed, and stage it.** `gs` shows only changed files, and `ga`
    stages `README.md`.
-9. **Back to the full listing**, with the title and `:help direct.nvim`.
+9. **See what this branch changed since main.** `gd` shows only the files
+   the branch's commits changed, and `gd` again goes back.
+10. **Back to the full listing**, with the title and `:help direct.nvim`.
 
 Neovim starts inside the project, so messages show paths relative to it.
 Searches type only enough of a name to match one line.
@@ -89,7 +92,7 @@ half its pixel size so it stays sharp on high-density screens. `social-preview.s
 so it always shows the plugin as it currently looks:
 
 1. It creates the same project and starts Neovim with the same `init.lua`,
-   under asciinema at 60×20.
+   under asciinema at 60×21.
 2. `social-preview.lua`, the scene, types the edits: it expands `lua/` and
    `tests/`, renames `utils.lua` with `cw` and the test files with
    `:%s/_test/_spec/`, deletes `scratch.txt` and adds `CHANGELOG.md`. Then it

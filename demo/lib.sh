@@ -50,11 +50,19 @@ create_fixture() {
     printf "describe('%s', function() end)\n" "$name" > "$root/tests/${name}_test.lua"
   done
 
-  git -C "$root" init -q
+  git -C "$root" init -q -b main
   git -C "$root" config user.name 'Demo'
   git -C "$root" config user.email 'demo@example.invalid'
   git -C "$root" add -A
   git -C "$root" commit -qm 'Initial commit'
+
+  # Work on a feature branch, already committed, for gd to compare with main.
+  git -C "$root" switch -qc add-commands
+  printf "return { register = function() end }\n" > "$root/lua/my-plugin/commands.lua"
+  printf "require('my-plugin')\nrequire('my-plugin.commands').register()\n" > "$root/plugin/my-plugin.lua"
+  printf '*my-plugin.txt*\n\nCOMMANDS\n' > "$root/doc/my-plugin.txt"
+  git -C "$root" add -A
+  git -C "$root" commit -qm 'Add commands'
 
   # Ignored by .gitignore, so hidden from the listing.
   printf 'binary\n' > "$root/build/my-plugin.so"

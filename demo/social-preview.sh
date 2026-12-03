@@ -30,7 +30,7 @@ PREVIEW_FONT_REGULAR=${PREVIEW_FONT_REGULAR:-}
 PREVIEW_FONT_BOLD=${PREVIEW_FONT_BOLD:-}
 # The terminal: big enough for the listing, small enough to stay legible
 # when scaled into the card. agg renders at 30px, as the README tour does.
-PREVIEW_TERM_SIZE=${PREVIEW_TERM_SIZE:-60x20}
+PREVIEW_TERM_SIZE=${PREVIEW_TERM_SIZE:-60x21}
 PREVIEW_TERM_FONT_SIZE=${PREVIEW_TERM_FONT_SIZE:-30}
 
 # The card. GitHub's social preview is 1280x640 and must stay under 1 MB; all

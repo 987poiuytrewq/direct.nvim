@@ -77,6 +77,8 @@ validate_fixture() {
   done
   git -C "$root" diff --cached --name-only | grep -qx README.md \
     || { echo 'demo: expected README.md to be staged' >&2; failed=1; }
+  git -C "$root" diff --name-only main...HEAD | grep -qx lua/my-plugin/commands.lua \
+    || { echo 'demo: expected the add-commands branch to change commands.lua' >&2; failed=1; }
   ((failed == 0))
 }
 

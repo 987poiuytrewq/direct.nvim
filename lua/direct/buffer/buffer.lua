@@ -271,7 +271,7 @@ local function handle_buffer_wipe(bufnr, generation)
   release_state()
 end
 
-local function reload_clean_buffer(bufnr)
+local function reload_clean_buffer()
   if pending.refuse('sync') then return true end
   M.restore():list({ reset_undo = true })
   return true
@@ -304,7 +304,7 @@ end
 
 local function handle_buffer_write(bufnr)
   vim.api.nvim_set_current_buf(bufnr)
-  if not vim.bo[bufnr].modified then return reload_clean_buffer(bufnr) end
+  if not vim.bo[bufnr].modified then return reload_clean_buffer() end
   if not pending.can_queue_save() then
     pending.refuse('sync')
     return

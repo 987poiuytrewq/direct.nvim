@@ -42,7 +42,10 @@ H.describe('POSIX rename primitive refusals', function()
     restore()
 
     H.assert_nil(ok, 'the rename is refused')
-    H.assert_true(tostring(err):find('atomic no-replace rename is unavailable', 1, true) ~= nil, 'the refusal explains the missing primitive: ' .. tostring(err))
+    H.assert_true(
+      tostring(err):find('atomic no-replace rename is unavailable', 1, true) ~= nil,
+      'the refusal explains the missing primitive: ' .. tostring(err)
+    )
   end)
 
   H.it('uses renameat2 for a Linux no-replace rename', function()

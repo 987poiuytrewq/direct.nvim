@@ -237,5 +237,4 @@ H.describe('Git restore backup and refusal behavior', function()
     )
     H.assert_notified('cannot back up Git worktree changes', vim.log.levels.ERROR)
   end)
-
 end)

@@ -83,8 +83,9 @@ the demo uses Neovim's default colour scheme and a plain status line.
 ## Social preview
 
 `social-preview.png` is the repository's social preview: the 1280×640 image
-GitHub shows when the repository is linked, and the banner at the top of the
-project README. `social-preview.sh` generates it,
+GitHub shows when the repository is linked. `social-preview@2x.png` is the
+same card at 2560×1280, the banner at the top of the project README, shown at
+half its pixel size so it stays sharp on high-density screens. `social-preview.sh` generates it,
 so it always shows the plugin as it currently looks:
 
 1. It creates the same project and starts Neovim with the same `init.lua`,
@@ -96,10 +97,11 @@ so it always shows the plugin as it currently looks:
 3. agg renders the last frame, and ImageMagick lays out the card: the name,
    tagline and three points on the left, the screen on the right, with at
    least 80 pixels clear of every edge.
-4. The script checks the image is 1280×640 and under GitHub's 1 MB limit.
+4. It writes the card at 1280×640 and at 2560×1280, and checks the sizes and
+   that the 1280×640 card is under GitHub's 1 MB limit.
 
 ```sh
-make social-preview         # write demo/social-preview.png
+make social-preview         # write demo/social-preview.png and @2x.png
 make social-preview-check   # play the scene headless, save it, check the result
 ```
 

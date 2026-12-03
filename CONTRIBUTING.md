@@ -84,8 +84,9 @@ repository and data directory. `make demo-check` plays the same tour without
 recording it and checks the result. See [`demo/README.md`](demo/README.md) for
 details.
 
-`make social-preview` regenerates `demo/social-preview.png`, the README's
-banner and the image GitHub shows when the repository is linked. It runs the demo's Neovim setup on the
+`make social-preview` regenerates `demo/social-preview.png`, the image GitHub
+shows when the repository is linked, and `demo/social-preview@2x.png`, the
+README's banner. It runs the demo's Neovim setup on the
 same project, so re-run it after a visible UI change and commit the result.
 It also needs ImageMagick 7. Upload the new image in the repository's
 **Settings → General → Social preview**; GitHub doesn't read it from the repo.

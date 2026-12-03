@@ -18,6 +18,8 @@ AGG=${AGG:-agg}
 MAGICK=${MAGICK:-magick}
 PLUGIN_DIR=${PLUGIN_DIR:-"$SCRIPT_DIR/.plugins"}
 OUTPUT=${OUTPUT:-"$SCRIPT_DIR/social-preview.png"}
+# The same card at twice the size, for the README.
+OUTPUT_2X=${OUTPUT_2X:-"$SCRIPT_DIR/social-preview@2x.png"}
 
 # Everything that changes the picture. The font must be a Nerd Font, so the
 # icons render: PREVIEW_FONT is the family agg looks up, and the two files
@@ -58,7 +60,8 @@ usage() {
   cat <<'EOF'
 Usage: social-preview.sh [--check]
 
-Writes demo/social-preview.png (set OUTPUT to write elsewhere). Needs Neovim,
+Writes demo/social-preview.png and, at twice the size for the README,
+demo/social-preview@2x.png (set OUTPUT and OUTPUT_2X to write elsewhere). Needs Neovim,
 Git, asciinema 3, agg, ImageMagick 7 and a Nerd Font; see the variables at the
 top of this script for everything that changes the picture.
 
@@ -104,6 +107,7 @@ font_stem=${PREVIEW_FONT// /}
 source "$SCRIPT_DIR/lib.sh"
 [[ "$PLUGIN_DIR" == /* ]] || PLUGIN_DIR="$PWD/$PLUGIN_DIR"
 [[ "$OUTPUT" == /* ]] || OUTPUT="$PWD/$OUTPUT"
+[[ "$OUTPUT_2X" == /* ]] || OUTPUT_2X="$PWD/$OUTPUT_2X"
 install_plugins
 
 sandbox=$(mktemp -d "${TMPDIR:-/tmp}/direct-preview.XXXXXX")
@@ -177,75 +181,88 @@ capture_screen() (
 echo 'Recording the scene'
 capture_screen
 
-# Lay out the card.
-echo "Composing $OUTPUT"
-screen="$sandbox/screen.png"
-# The terminal window: right of the text column, MARGIN from the top, right
-# and bottom edges, scaled to fit, with rounded corners and a soft shadow.
-win_x=600
-win_w=$((WIDTH - MARGIN - win_x))
-win_h=$((HEIGHT - 2 * MARGIN))
-radius=14
-"$MAGICK" "$screen" -resize "${win_w}x${win_h}" "$sandbox/win.png"
-read -r ww wh < <("$MAGICK" identify -format '%w %h\n' "$sandbox/win.png")
-win_y=$(((HEIGHT - wh) / 2))
-"$MAGICK" "$sandbox/win.png" \
-  \( -size "${ww}x${wh}" xc:none -fill white \
-     -draw "roundrectangle 0,0,$((ww - 1)),$((wh - 1)),$radius,$radius" \) \
-  -alpha set -compose DstIn -composite \
-  \( -size "${ww}x${wh}" xc:none -fill none -stroke "${BLUE}55" -strokewidth 2 \
-     -draw "roundrectangle 1,1,$((ww - 2)),$((wh - 2)),$radius,$radius" \) \
-  -compose Over -composite "$sandbox/win-rounded.png"
-"$MAGICK" "$sandbox/win-rounded.png" \( +clone -background black -shadow 70x24+0+18 \) \
-  +swap -background none -layers merge +repage "$sandbox/win-shadow.png"
-# The shadow grows the image by 2*24 on each side, minus its offset.
-shadow_x=$((win_x - 48 + 0))
-shadow_y=$((win_y - 48 + 18))
+# Lay out the card at `scale` times its size (1 for GitHub's 1280x640, 2 for
+# the README, which shows it at half its pixel size so it stays sharp on
+# high-density screens), and write it to `output`.
+compose_card() {
+  local s=$1 output=$2
+  local width=$((WIDTH * s)) height=$((HEIGHT * s)) margin=$((MARGIN * s))
+  local screen="$sandbox/screen.png" tmp="$sandbox/card-$s"
+  echo "Composing $output"
+  # The terminal window: right of the text column, MARGIN from the top,
+  # right and bottom edges, scaled to fit, with rounded corners and a soft
+  # shadow.
+  local win_x=$((600 * s)) radius=$((14 * s)) blur=$((24 * s)) drop=$((18 * s))
+  local win_w=$((width - margin - win_x)) win_h=$((height - 2 * margin))
+  local ww wh
+  "$MAGICK" "$screen" -resize "${win_w}x${win_h}" "$tmp-win.png"
+  read -r ww wh < <("$MAGICK" identify -format '%w %h\n' "$tmp-win.png")
+  local win_y=$(((height - wh) / 2))
+  "$MAGICK" "$tmp-win.png" \
+    \( -size "${ww}x${wh}" xc:none -fill white \
+       -draw "roundrectangle 0,0,$((ww - 1)),$((wh - 1)),$radius,$radius" \) \
+    -alpha set -compose DstIn -composite \
+    \( -size "${ww}x${wh}" xc:none -fill none -stroke "${BLUE}55" -strokewidth $((2 * s)) \
+       -draw "roundrectangle $s,$s,$((ww - 1 - s)),$((wh - 1 - s)),$radius,$radius" \) \
+    -compose Over -composite "$tmp-rounded.png"
+  "$MAGICK" "$tmp-rounded.png" \( +clone -background black -shadow "70x${blur}+0+${drop}" \) \
+    +swap -background none -layers merge +repage "$tmp-shadow.png"
+  # The shadow grows the image by twice its blur on each side, less its drop.
+  local shadow_x=$((win_x - 2 * blur)) shadow_y=$((win_y - 2 * blur + drop))
 
-args=(
-  -size "${WIDTH}x${HEIGHT}" "gradient:${BG_TOP}-${BG_BOTTOM}"
-  # A soft blue glow behind the window.
-  \( -size "${WIDTH}x${HEIGHT}" xc:none -fill "${BLUE}26"
-     -draw "ellipse $((win_x + ww / 2)),$((win_y + wh / 3)) 420,260 0,360" -blur 0x90 \)
-  -compose Over -composite
-  "$sandbox/win-shadow.png" -geometry "+${shadow_x}+${shadow_y}" -composite
-  # Text is placed by its baseline, so glyphs of any height line up.
-  +gravity
-)
-# The name is drawn in three pieces so the dot can be blue. The font is
-# monospaced, so one character's advance places each piece.
-name='direct.nvim'
-name_w=$("$MAGICK" -font "$PREVIEW_FONT_BOLD" -pointsize 60 -format '%[fx:w]' "label:$name" info:)
-advance=$((name_w / ${#name}))
-args+=(
-  -font "$PREVIEW_FONT_BOLD" -pointsize 60
-  -fill "$FG" -annotate "+${MARGIN}+150" 'direct'
-  -fill "$BLUE" -annotate "+$((MARGIN + 6 * advance))+150" '.'
-  -fill "$FG" -annotate "+$((MARGIN + 7 * advance))+150" 'nvim'
-  -font "$PREVIEW_FONT_REGULAR" -pointsize 27
-  -fill "$FG_SOFT" -annotate "+${MARGIN}+224" "$TAGLINE_1"
-  -fill "$FG_SOFT" -annotate "+${MARGIN}+262" "$TAGLINE_2"
-  -font "$PREVIEW_FONT_BOLD" -fill "$GREEN" -annotate "+${MARGIN}+300" "$TAGLINE_3"
-)
-y=362
-for point in "${POINTS[@]}"; do
-  IFS='|' read -r colour icon text <<<"$point"
-  args+=(
-    \( -size 40x40 xc:none -fill "${colour}24" -draw 'roundrectangle 0,0,39,39,10,10'
-       -font "$PREVIEW_FONT_REGULAR" -pointsize 20 -fill "$colour" -gravity center
-       -annotate +0+0 "$icon" \)
-    -gravity NorthWest -geometry "+${MARGIN}+${y}" -composite +gravity
-    -font "$PREVIEW_FONT_REGULAR" -pointsize 21 -fill "$FG_SOFT"
-    -annotate "+$((MARGIN + 56))+$((y + 27))" "$text"
+  local args=(
+    -size "${width}x${height}" "gradient:${BG_TOP}-${BG_BOTTOM}"
+    # A soft blue glow behind the window.
+    \( -size "${width}x${height}" xc:none -fill "${BLUE}26"
+       -draw "ellipse $((win_x + ww / 2)),$((win_y + wh / 3)) $((420 * s)),$((260 * s)) 0,360"
+       -blur "0x$((90 * s))" \)
+    -compose Over -composite
+    "$tmp-shadow.png" -geometry "+${shadow_x}+${shadow_y}" -composite
+    # Text is placed by its baseline, so glyphs of any height line up.
+    +gravity
   )
-  y=$((y + 56))
-done
+  # The name is drawn in three pieces so the dot can be blue. The font is
+  # monospaced, so one character's advance places each piece.
+  local name='direct.nvim' name_w advance
+  name_w=$("$MAGICK" -font "$PREVIEW_FONT_BOLD" -pointsize $((60 * s)) -format '%[fx:w]' "label:$name" info:)
+  advance=$((name_w / ${#name}))
+  args+=(
+    -font "$PREVIEW_FONT_BOLD" -pointsize $((60 * s))
+    -fill "$FG" -annotate "+${margin}+$((150 * s))" 'direct'
+    -fill "$BLUE" -annotate "+$((margin + 6 * advance))+$((150 * s))" '.'
+    -fill "$FG" -annotate "+$((margin + 7 * advance))+$((150 * s))" 'nvim'
+    -font "$PREVIEW_FONT_REGULAR" -pointsize $((27 * s))
+    -fill "$FG_SOFT" -annotate "+${margin}+$((224 * s))" "$TAGLINE_1"
+    -fill "$FG_SOFT" -annotate "+${margin}+$((262 * s))" "$TAGLINE_2"
+    -font "$PREVIEW_FONT_BOLD" -fill "$GREEN" -annotate "+${margin}+$((300 * s))" "$TAGLINE_3"
+  )
+  local y=$((362 * s)) box=$((40 * s)) point colour icon text
+  for point in "${POINTS[@]}"; do
+    IFS='|' read -r colour icon text <<<"$point"
+    args+=(
+      \( -size "${box}x${box}" xc:none -fill "${colour}24"
+         -draw "roundrectangle 0,0,$((box - 1)),$((box - 1)),$((10 * s)),$((10 * s))"
+         -font "$PREVIEW_FONT_REGULAR" -pointsize $((20 * s)) -fill "$colour" -gravity center
+         -annotate +0+0 "$icon" \)
+      -gravity NorthWest -geometry "+${margin}+${y}" -composite +gravity
+      -font "$PREVIEW_FONT_REGULAR" -pointsize $((21 * s)) -fill "$FG_SOFT"
+      -annotate "+$((margin + 56 * s))+$((y + 27 * s))" "$text"
+    )
+    y=$((y + 56 * s))
+  done
 
-mkdir -p "$(dirname -- "$OUTPUT")"
-"$MAGICK" "${args[@]}" -alpha off -strip -define png:compression-level=9 "PNG24:$OUTPUT"
+  mkdir -p "$(dirname -- "$output")"
+  "$MAGICK" "${args[@]}" -alpha off -strip -define png:compression-level=9 "PNG24:$output"
 
-read -r out_w out_h out_bytes < <("$MAGICK" identify -format '%w %h %B\n' "$OUTPUT")
-[[ "$out_w" == "$WIDTH" && "$out_h" == "$HEIGHT" ]] \
-  || die "expected ${WIDTH}x${HEIGHT}, got ${out_w}x${out_h}"
-((out_bytes < 1000000)) || die "the image is $out_bytes bytes; GitHub's limit is 1 MB"
-echo "Wrote $OUTPUT (${out_w}x${out_h}, $((out_bytes / 1024)) KB)"
+  local out_w out_h out_bytes
+  read -r out_w out_h out_bytes < <("$MAGICK" identify -format '%w %h %B\n' "$output")
+  [[ "$out_w" == "$width" && "$out_h" == "$height" ]] \
+    || die "expected ${width}x${height}, got ${out_w}x${out_h}"
+  echo "Wrote $output (${out_w}x${out_h}, $((out_bytes / 1024)) KB)"
+}
+
+compose_card 1 "$OUTPUT"
+# GitHub refuses a social preview of 1 MB or more.
+bytes=$("$MAGICK" identify -format '%B' "$OUTPUT")
+((bytes < 1000000)) || die "$OUTPUT is $bytes bytes; GitHub's limit is 1 MB"
+compose_card 2 "$OUTPUT_2X"

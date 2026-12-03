@@ -1,32 +1,43 @@
-<img src="demo/social-preview.png" alt="direct.nvim: Edit your filesystem like a text buffer, and undo it after you've saved. A Neovim listing with folders expanded, files renamed, one deleted and one added, and :w typed to apply them.">
+<p align="center">
+  <img src="demo/social-preview@2x.png" width="1280" alt="direct.nvim: Edit your filesystem like a text buffer, and undo it after you've saved. A Neovim listing with folders expanded, files renamed, one deleted and one added, and :w typed to apply them.">
+</p>
 
-[![CI](https://github.com/987poiuytrewq/direct.nvim/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/987poiuytrewq/direct.nvim/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/987poiuytrewq/direct.nvim?include_prereleases&sort=semver)](https://github.com/987poiuytrewq/direct.nvim/releases)
-[![Neovim 0.11.7+](https://img.shields.io/badge/Neovim-0.11.7%2B-57A143?logo=neovim&logoColor=white)](https://neovim.io)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+<p align="center">
+  <a href="https://github.com/987poiuytrewq/direct.nvim/actions/workflows/ci.yml"><img src="https://github.com/987poiuytrewq/direct.nvim/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI"></a>
+  <a href="https://github.com/987poiuytrewq/direct.nvim/releases"><img src="https://img.shields.io/github/v/release/987poiuytrewq/direct.nvim?include_prereleases&sort=semver" alt="Latest release"></a>
+  <a href="https://neovim.io"><img src="https://img.shields.io/badge/Neovim-0.11.7%2B-57A143?logo=neovim&logoColor=white" alt="Neovim 0.11.7+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+</p>
 
-direct.nvim lists a directory one line per entry. Rename, create, delete and
-move files with ordinary Vim editing, then `:w`. Changed your mind? Press `u`,
-and the files on disk change back, even after you restart Neovim.
+<p align="center">
+  Rename, move, create and delete files with the Vim you already know.<br>
+  Save with <code>:w</code>. Undo with <code>u</code>, even after a restart.
+</p>
+
+<p align="center">
+  <a href="#try-it-in-30-seconds"><b>Try it in 30 seconds</b></a>
+  &nbsp;·&nbsp;
+  <a href="#installation"><b>Install</b></a>
+  &nbsp;·&nbsp;
+  <a href="#quick-start"><b>Quick start</b></a>
+</p>
 
 ## Why direct.nvim
 
 - **Undo on disk.** `u` and `<C-r>` undo and redo saved renames, creates,
-  deletes and pastes. The history is kept on disk, so it survives restarts.
-- **Edit a whole tree in one save.** Expand folders in place with the fold keys
-  you know (`zo`, `zc`, `zR`), then edit across all of them. To move an entry,
-  change its indentation.
-- **Built not to lose your files.** Deletes go to a trash folder. Renames and
-  moves never replace an existing file. If an edit is ambiguous, or the disk
-  changed under you, the save is refused and nothing is touched. If Neovim dies
-  mid-save, the next start finishes the job or tells you exactly what happened.
-- **Any Vim command works.** `cw`, `dd`, `o`, `:s/_test/_spec/`, macros,
-  visual block: whatever you'd use on text.
-- **Git built in.** Status symbols and colours, a changed-files-only view,
-  stage, unstage and restore keys, and `.gitignore` filtering.
-- **No dependencies.** Pure Lua. Language servers are told about renames so
-  they can update imports. Filetype icons come from mini.icons or
-  nvim-web-devicons if you have one.
+  deletes and pastes, and the history survives restarts.
+- **A whole tree, one save.** Expand folders in place with `zo`, edit across
+  them all, and move a file by changing its indent.
+- **Built not to lose files.** Deletes go to a trash folder, and renames never
+  replace an existing file. If an edit is unclear or the disk changed under
+  you, nothing is touched. If Neovim dies mid-save, the next start finishes the
+  job or tells you what happened.
+- **Every Vim command works.** `cw`, `dd`, `:s/_test/_spec/`, macros, visual
+  block.
+- **Git built in.** Status at a glance, a changed-files view, stage, unstage
+  and restore, and `.gitignore` filtering.
+- **No dependencies.** Pure Lua. Language servers hear about renames, so they
+  can update imports.
 
 ## See it in action
 

@@ -17,7 +17,7 @@ LUALS ?= lua-language-server
 LUALS_LOGPATH ?= $(CURDIR)/.cache/luals
 COVERAGE_MIN ?= 90
 
-.PHONY: ci test lint coverage coverage-deps coverage-check coverage-summary live-startup e2e demo demo-record demo-gif demo-check listing-benchmark check-nvim
+.PHONY: ci test lint coverage coverage-deps coverage-check coverage-summary live-startup e2e demo demo-record demo-gif demo-check social-preview social-preview-check listing-benchmark check-nvim
 
 ci:
 	$(MAKE) coverage
@@ -88,6 +88,16 @@ demo-gif:
 # Play the tour without recording it, and check its result.
 demo-check: check-nvim
 	NVIM='$(NVIM)' ./demo/demo.sh --check
+
+# The GitHub social preview, demo/social-preview.png: a real Neovim screen
+# from demo/social-preview.lua, rendered with agg in DEMO_FONT and laid out
+# with ImageMagick. Upload it in the repository's Settings > Social preview.
+social-preview: check-nvim
+	NVIM='$(NVIM)' PREVIEW_FONT='$(DEMO_FONT)' ./demo/social-preview.sh
+
+# Play the preview's scene headless, save it, and check the save succeeds.
+social-preview-check: check-nvim
+	NVIM='$(NVIM)' ./demo/social-preview.sh --check
 
 check-nvim:
 	@command -v $(NVIM) >/dev/null 2>&1 || { echo 'Neovim >= 0.11.7 is required (set NVIM=/path/to/nvim if needed)' >&2; exit 1; }

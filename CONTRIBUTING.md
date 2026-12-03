@@ -18,6 +18,7 @@ On macOS, install the prerequisites with [Homebrew](https://brew.sh/):
 ```sh
 brew install neovim git                    # tests and coverage
 brew install asciinema agg expect          # demo recording
+brew install imagemagick                   # social preview image
 brew install --cask font-jetbrains-mono-nerd-font
 ```
 
@@ -82,6 +83,12 @@ Version tags are the versions installed by lazy.nvim's `version = '*'`.
 repository and data directory. `make demo-check` plays the same tour without
 recording it and checks the result. See [`demo/README.md`](demo/README.md) for
 details.
+
+`make social-preview` regenerates `demo/social-preview.png`, the image GitHub
+shows when the repository is linked. It runs the demo's Neovim setup on the
+same project, so re-run it after a visible UI change and commit the result.
+It also needs ImageMagick 7. Upload the new image in the repository's
+**Settings → General → Social preview**; GitHub doesn't read it from the repo.
 
 ## Persisted data formats
 

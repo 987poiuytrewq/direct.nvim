@@ -1,0 +1,251 @@
+#!/usr/bin/env bash
+# Generates the GitHub social preview, demo/social-preview.png: a 1280x640
+# card with the project name and tagline on the left and, on the right, a real
+# Neovim screen running direct.nvim on the demo project, with a few edits made
+# and :w typed but not yet entered.
+#
+# The screen is not drawn by hand. Neovim runs demo/init.lua (the same setup
+# as the README tour) and demo/social-preview.lua (the scene) under asciinema,
+# agg renders the last frame, and ImageMagick lays out the card. Re-run it
+# after a UI change and the preview follows.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+NVIM=${NVIM:-nvim}
+ASCIINEMA=${ASCIINEMA:-asciinema}
+AGG=${AGG:-agg}
+MAGICK=${MAGICK:-magick}
+PLUGIN_DIR=${PLUGIN_DIR:-"$SCRIPT_DIR/.plugins"}
+OUTPUT=${OUTPUT:-"$SCRIPT_DIR/social-preview.png"}
+
+# Everything that changes the picture. The font must be a Nerd Font, so the
+# icons render: PREVIEW_FONT is the family agg looks up, and the two files
+# are what ImageMagick draws the card's text with (found automatically in the
+# usual font folders when not set).
+PREVIEW_FONT=${PREVIEW_FONT:-CommitMono Nerd Font}
+PREVIEW_FONT_REGULAR=${PREVIEW_FONT_REGULAR:-}
+PREVIEW_FONT_BOLD=${PREVIEW_FONT_BOLD:-}
+# The terminal: big enough for the listing, small enough to stay legible
+# when scaled into the card. agg renders at 30px, as the README tour does.
+PREVIEW_TERM_SIZE=${PREVIEW_TERM_SIZE:-60x20}
+PREVIEW_TERM_FONT_SIZE=${PREVIEW_TERM_FONT_SIZE:-30}
+
+# The card. GitHub's social preview is 1280x640 and must stay under 1 MB; all
+# content stays at least MARGIN pixels from the edges, where sites crop.
+WIDTH=1280
+HEIGHT=640
+MARGIN=80
+# tokyonight-night, the demo's colour scheme.
+BG_TOP='#13141d'
+BG_BOTTOM='#0c0d14'
+FG='#c0caf5'
+FG_SOFT='#a9b1d6'
+BLUE='#7aa2f7'
+GREEN='#9ece6a'
+ORANGE='#ff9e64'
+
+TAGLINE_1='Edit your filesystem like'
+TAGLINE_2='a text buffer, and'
+TAGLINE_3="undo it after you've saved."
+POINTS=(
+  "$GREEN|"$'\xef\x83\xa2'"|Undo and redo on disk"
+  "$BLUE|"$'\xef\x83\xa8'"|Edit a whole tree in one save"
+  "$ORANGE|"$'\xef\x80\x94'"|Deletes go to the trash"
+)
+
+usage() {
+  cat <<'EOF'
+Usage: social-preview.sh [--check]
+
+Writes demo/social-preview.png (set OUTPUT to write elsewhere). Needs Neovim,
+Git, asciinema 3, agg, ImageMagick 7 and a Nerd Font; see the variables at the
+top of this script for everything that changes the picture.
+
+Options:
+  --check   play the scene headless, press Enter on the :w, and check that
+            the save succeeds; needs only Neovim and Git
+EOF
+}
+
+MODE=render
+case "${1:-}" in
+  '') ;;
+  --check) MODE=check ;;
+  --help|-h) usage; exit 0 ;;
+  *) echo "social-preview: unknown option: $1" >&2; usage >&2; exit 2 ;;
+esac
+
+die() { echo "social-preview: $*" >&2; exit 1; }
+
+tools=("$NVIM" git)
+[[ "$MODE" == check ]] || tools+=("$ASCIINEMA" "$AGG" "$MAGICK")
+for tool in "${tools[@]}"; do
+  command -v "$tool" >/dev/null 2>&1 || die "$tool not found (see CONTRIBUTING.md)"
+done
+
+find_font() {
+  local file=$1 dir found
+  for dir in "$HOME/Library/Fonts" /Library/Fonts "$HOME/.local/share/fonts" \
+    "$HOME/.fonts" /usr/local/share/fonts /usr/share/fonts; do
+    [[ -d "$dir" ]] || continue
+    found=$(find "$dir" -name "$file" -print -quit 2>/dev/null)
+    [[ -n "$found" ]] && { echo "$found"; return 0; }
+  done
+  return 1
+}
+font_stem=${PREVIEW_FONT// /}
+[[ "$MODE" == check || -n "$PREVIEW_FONT_REGULAR" ]] || PREVIEW_FONT_REGULAR=$(find_font "$font_stem-Regular.*") \
+  || die "could not find $font_stem-Regular; set PREVIEW_FONT_REGULAR to the font file"
+[[ "$MODE" == check || -n "$PREVIEW_FONT_BOLD" ]] || PREVIEW_FONT_BOLD=$(find_font "$font_stem-Bold.*") \
+  || die "could not find $font_stem-Bold; set PREVIEW_FONT_BOLD to the font file"
+
+# shellcheck source=demo/lib.sh
+source "$SCRIPT_DIR/lib.sh"
+[[ "$PLUGIN_DIR" == /* ]] || PLUGIN_DIR="$PWD/$PLUGIN_DIR"
+[[ "$OUTPUT" == /* ]] || OUTPUT="$PWD/$OUTPUT"
+install_plugins
+
+sandbox=$(mktemp -d "${TMPDIR:-/tmp}/direct-preview.XXXXXX")
+trap 'rm -rf -- "$sandbox"' EXIT
+workspace="$sandbox/my-plugin"
+mkdir -p "$workspace" "$sandbox"/{data,state,cache}
+create_fixture "$workspace" >/dev/null
+
+scene_env() {
+  export XDG_DATA_HOME="$sandbox/data" XDG_STATE_HOME="$sandbox/state" XDG_CACHE_HOME="$sandbox/cache"
+  export DIRECT_DEMO_REPO="$REPO_ROOT" DIRECT_DEMO_WORKSPACE="$workspace"
+  export DIRECT_DEMO_PLUGINS="$PLUGIN_DIR" DIRECT_PREVIEW_DONE="$sandbox/done"
+  export TERM=xterm-256color NVIM_TEST=1
+}
+
+# Play the scene with the save, and check the project it leaves, so the
+# picture never shows a save that would be refused.
+check_scene() (
+  local path failed=0
+  scene_env
+  export DIRECT_PREVIEW_SAVE=1
+  cd "$workspace"
+  "$NVIM" --headless -u "$SCRIPT_DIR/init.lua" -c "luafile $SCRIPT_DIR/social-preview.lua" -- . \
+    >/dev/null 2>&1 </dev/null || true
+  [[ "$(cat "$sandbox/done" 2>/dev/null)" == ok* ]] \
+    || die "the scene failed: $(cat "$sandbox/done" 2>/dev/null || echo 'no result')"
+  for path in lua/my-plugin/strings.lua tests/config_spec.lua tests/init_spec.lua \
+    tests/utils_spec.lua CHANGELOG.md; do
+    [[ -e "$workspace/$path" ]] || { echo "social-preview: expected $path to exist" >&2; failed=1; }
+  done
+  for path in lua/my-plugin/utils.lua tests/config_test.lua scratch.txt; do
+    [[ ! -e "$workspace/$path" ]] || { echo "social-preview: expected $path to be gone" >&2; failed=1; }
+  done
+  ((failed == 0)) || exit 1
+  echo 'Passed: social preview scene'
+)
+
+if [[ "$MODE" == check ]]; then
+  check_scene
+  exit 0
+fi
+
+# Record the scene. Neovim writes $done once the screen is ready, with its
+# PID; killing it then, rather than quitting, leaves the screen as the
+# recording's last frame instead of the shell it would return to.
+capture_screen() (
+  local done="$sandbox/done" cast="$sandbox/preview.cast" command status pid
+  scene_env
+  cd "$workspace"
+  printf -v command '%q ' "$NVIM" -u "$SCRIPT_DIR/init.lua" \
+    -c "luafile $SCRIPT_DIR/social-preview.lua" -- .
+  "$ASCIINEMA" rec --headless --quiet --overwrite --window-size "$PREVIEW_TERM_SIZE" \
+    --command "$command" "$cast" &
+  local recorder=$!
+  for _ in $(seq 300); do
+    [[ -s "$done" ]] && break
+    kill -0 "$recorder" 2>/dev/null || break
+    sleep 0.1
+  done
+  read -r status pid <"$done" 2>/dev/null || die 'the scene did not finish (no Neovim output)'
+  [[ "$status" == ok ]] || { kill "$recorder" 2>/dev/null; die "the scene failed: $(cat "$done")"; }
+  kill -9 "$pid"
+  wait "$recorder" || true
+  echo "Rendering the screen with agg"
+  "$AGG" --quiet --font-family "$PREVIEW_FONT" --font-size "$PREVIEW_TERM_FONT_SIZE" \
+    --last-frame-duration 1 "$cast" "$sandbox/preview.gif"
+  # agg stores later frames as differences, so rebuild them, keep the last.
+  "$MAGICK" "$sandbox/preview.gif" -coalesce -delete 0--2 "$sandbox/screen.png"
+)
+
+echo 'Recording the scene'
+capture_screen
+
+# Lay out the card.
+echo "Composing $OUTPUT"
+screen="$sandbox/screen.png"
+# The terminal window: right of the text column, MARGIN from the top, right
+# and bottom edges, scaled to fit, with rounded corners and a soft shadow.
+win_x=600
+win_w=$((WIDTH - MARGIN - win_x))
+win_h=$((HEIGHT - 2 * MARGIN))
+radius=14
+"$MAGICK" "$screen" -resize "${win_w}x${win_h}" "$sandbox/win.png"
+read -r ww wh < <("$MAGICK" identify -format '%w %h\n' "$sandbox/win.png")
+win_y=$(((HEIGHT - wh) / 2))
+"$MAGICK" "$sandbox/win.png" \
+  \( -size "${ww}x${wh}" xc:none -fill white \
+     -draw "roundrectangle 0,0,$((ww - 1)),$((wh - 1)),$radius,$radius" \) \
+  -alpha set -compose DstIn -composite \
+  \( -size "${ww}x${wh}" xc:none -fill none -stroke "${BLUE}55" -strokewidth 2 \
+     -draw "roundrectangle 1,1,$((ww - 2)),$((wh - 2)),$radius,$radius" \) \
+  -compose Over -composite "$sandbox/win-rounded.png"
+"$MAGICK" "$sandbox/win-rounded.png" \( +clone -background black -shadow 70x24+0+18 \) \
+  +swap -background none -layers merge +repage "$sandbox/win-shadow.png"
+# The shadow grows the image by 2*24 on each side, minus its offset.
+shadow_x=$((win_x - 48 + 0))
+shadow_y=$((win_y - 48 + 18))
+
+args=(
+  -size "${WIDTH}x${HEIGHT}" "gradient:${BG_TOP}-${BG_BOTTOM}"
+  # A soft blue glow behind the window.
+  \( -size "${WIDTH}x${HEIGHT}" xc:none -fill "${BLUE}26"
+     -draw "ellipse $((win_x + ww / 2)),$((win_y + wh / 3)) 420,260 0,360" -blur 0x90 \)
+  -compose Over -composite
+  "$sandbox/win-shadow.png" -geometry "+${shadow_x}+${shadow_y}" -composite
+  # Text is placed by its baseline, so glyphs of any height line up.
+  +gravity
+)
+# The name is drawn in three pieces so the dot can be blue. The font is
+# monospaced, so one character's advance places each piece.
+name='direct.nvim'
+name_w=$("$MAGICK" -font "$PREVIEW_FONT_BOLD" -pointsize 60 -format '%[fx:w]' "label:$name" info:)
+advance=$((name_w / ${#name}))
+args+=(
+  -font "$PREVIEW_FONT_BOLD" -pointsize 60
+  -fill "$FG" -annotate "+${MARGIN}+150" 'direct'
+  -fill "$BLUE" -annotate "+$((MARGIN + 6 * advance))+150" '.'
+  -fill "$FG" -annotate "+$((MARGIN + 7 * advance))+150" 'nvim'
+  -font "$PREVIEW_FONT_REGULAR" -pointsize 27
+  -fill "$FG_SOFT" -annotate "+${MARGIN}+224" "$TAGLINE_1"
+  -fill "$FG_SOFT" -annotate "+${MARGIN}+262" "$TAGLINE_2"
+  -font "$PREVIEW_FONT_BOLD" -fill "$GREEN" -annotate "+${MARGIN}+300" "$TAGLINE_3"
+)
+y=362
+for point in "${POINTS[@]}"; do
+  IFS='|' read -r colour icon text <<<"$point"
+  args+=(
+    \( -size 40x40 xc:none -fill "${colour}24" -draw 'roundrectangle 0,0,39,39,10,10'
+       -font "$PREVIEW_FONT_REGULAR" -pointsize 20 -fill "$colour" -gravity center
+       -annotate +0+0 "$icon" \)
+    -gravity NorthWest -geometry "+${MARGIN}+${y}" -composite +gravity
+    -font "$PREVIEW_FONT_REGULAR" -pointsize 21 -fill "$FG_SOFT"
+    -annotate "+$((MARGIN + 56))+$((y + 27))" "$text"
+  )
+  y=$((y + 56))
+done
+
+mkdir -p "$(dirname -- "$OUTPUT")"
+"$MAGICK" "${args[@]}" -alpha off -strip -define png:compression-level=9 "PNG24:$OUTPUT"
+
+read -r out_w out_h out_bytes < <("$MAGICK" identify -format '%w %h %B\n' "$OUTPUT")
+[[ "$out_w" == "$WIDTH" && "$out_h" == "$HEIGHT" ]] \
+  || die "expected ${WIDTH}x${HEIGHT}, got ${out_w}x${out_h}"
+((out_bytes < 1000000)) || die "the image is $out_bytes bytes; GitHub's limit is 1 MB"
+echo "Wrote $OUTPUT (${out_w}x${out_h}, $((out_bytes / 1024)) KB)"

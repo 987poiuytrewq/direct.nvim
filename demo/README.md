@@ -47,6 +47,8 @@ Searches type only enough of a name to match one line.
   tour at a "Press ENTER" prompt.
 - `demo.sh` creates the project, downloads the plugins, runs the tour, and
   checks the project ends up as expected.
+- `lib.sh` holds what `demo.sh` and `social-preview.sh` share: the pinned
+  plugins and the project.
 
 ## Usage
 
@@ -77,6 +79,41 @@ recording, about a minute. Use a terminal font with Nerd Font icons.
 The first run downloads the plugins, at pinned versions, into `demo/.plugins/`
 (ignored by Git). Set `PLUGIN_DIR` to keep them somewhere else. Without them,
 the demo uses Neovim's default colour scheme and a plain status line.
+
+## Social preview
+
+`social-preview.png` is the repository's social preview: the 1280×640 image
+GitHub shows when the repository is linked. `social-preview.sh` generates it,
+so it always shows the plugin as it currently looks:
+
+1. It creates the same project and starts Neovim with the same `init.lua`,
+   under asciinema at 60×20.
+2. `social-preview.lua`, the scene, types the edits: it expands `lua/` and
+   `tests/`, renames `utils.lua` with `cw` and the test files with
+   `:%s/_test/_spec/`, deletes `scratch.txt` and adds `CHANGELOG.md`. Then it
+   types `:w` without pressing Enter.
+3. agg renders the last frame, and ImageMagick lays out the card: the name,
+   tagline and three points on the left, the screen on the right, with at
+   least 80 pixels clear of every edge.
+4. The script checks the image is 1280×640 and under GitHub's 1 MB limit.
+
+```sh
+make social-preview         # write demo/social-preview.png
+make social-preview-check   # play the scene headless, save it, check the result
+```
+
+The check makes sure the picture never shows a save that would be refused;
+it needs only Neovim and Git. Generating the image also needs asciinema 3,
+agg and ImageMagick 7, and the Nerd Font in `DEMO_FONT` (default:
+`CommitMono Nerd Font`), with its Regular and Bold files installed in a usual
+font folder. Set `PREVIEW_FONT_REGULAR` and `PREVIEW_FONT_BOLD` to the font
+files if the script can't find them, and `OUTPUT` to write somewhere else.
+The terminal size, colours, text and layout are set at the top of
+`social-preview.sh`.
+
+GitHub doesn't read the image from the repository: after regenerating it,
+upload it in **Settings → General → Social preview → Edit → Upload an
+image…**.
 
 Recordings go to `demo/casts/` (also ignored); set `CAST_DIR` to change that.
 The project and the demo's data directory are temporary and removed after each

@@ -1,36 +1,47 @@
-# direct.nvim
+<p align="center">
+  <img src="demo/readme-banner.png" width="1184" alt="direct.nvim: Organise files as fast as you edit text. Undo, even after saving. Beside it, a Neovim directory listing renaming three test files at once.">
+</p>
 
-[![CI](https://github.com/987poiuytrewq/direct.nvim/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/987poiuytrewq/direct.nvim/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/987poiuytrewq/direct.nvim?include_prereleases&sort=semver)](https://github.com/987poiuytrewq/direct.nvim/releases)
-[![Neovim 0.11.7+](https://img.shields.io/badge/Neovim-0.11.7%2B-57A143?logo=neovim&logoColor=white)](https://neovim.io)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+<p align="center">
+  <a href="https://github.com/987poiuytrewq/direct.nvim/actions/workflows/ci.yml"><img src="https://github.com/987poiuytrewq/direct.nvim/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI"></a>
+  <a href="https://github.com/987poiuytrewq/direct.nvim/releases"><img src="https://img.shields.io/github/v/release/987poiuytrewq/direct.nvim?include_prereleases&sort=semver" alt="Latest release"></a>
+  <a href="https://neovim.io"><img src="https://img.shields.io/badge/Neovim-0.11.7%2B-57A143?logo=neovim&logoColor=white" alt="Neovim 0.11.7+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+</p>
 
-**Edit your filesystem like a text buffer, and undo it after you've saved.**
+<p align="center">
+  A file manager that works like the editor you already know.<br>
+  Make big changes with confidence, and take them back if you need to.
+</p>
 
-direct.nvim lists a directory one line per entry. Rename, create, delete and
-move files with ordinary Vim editing, then `:w`. Changed your mind? Press `u`,
-and the files on disk change back, even after you restart Neovim.
-
-<img src="demo/tour.gif" width="684" alt="direct.nvim demo: renaming, creating and deleting files by editing a listing, undoing on disk, opening files and folders, renaming with :s, copying a folder, and staging with Git">
+<p align="center">
+  <a href="#try-it-in-30-seconds"><b>Try it in 30 seconds</b></a>
+  &nbsp;·&nbsp;
+  <a href="#installation"><b>Install</b></a>
+  &nbsp;·&nbsp;
+  <a href="#quick-start"><b>Quick start</b></a>
+</p>
 
 ## Why direct.nvim
 
 - **Undo on disk.** `u` and `<C-r>` undo and redo saved renames, creates,
-  deletes and pastes. The history is kept on disk, so it survives restarts.
-- **Edit a whole tree in one save.** Expand folders in place with the fold keys
-  you know (`zo`, `zc`, `zR`), then edit across all of them. To move an entry,
-  change its indentation.
-- **Built not to lose your files.** Deletes go to a trash folder. Renames and
-  moves never replace an existing file. If an edit is ambiguous, or the disk
-  changed under you, the save is refused and nothing is touched. If Neovim dies
-  mid-save, the next start finishes the job or tells you exactly what happened.
-- **Any Vim command works.** `cw`, `dd`, `o`, `:s/_test/_spec/`, macros,
-  visual block: whatever you'd use on text.
-- **Git built in.** Status symbols and colours, a changed-files-only view,
-  stage, unstage and restore keys, and `.gitignore` filtering.
-- **No dependencies.** Pure Lua. Language servers are told about renames so
-  they can update imports. Filetype icons come from mini.icons or
-  nvim-web-devicons if you have one.
+  deletes and pastes, and the history survives restarts.
+- **A whole tree, one save.** Expand folders in place with `zo`, edit across
+  them all, and move a file by changing its indent.
+- **Built not to lose files.** Deletes go to a trash folder, and renames never
+  replace an existing file. If an edit is unclear or the disk changed under
+  you, nothing is touched. If Neovim dies mid-save, the next start finishes the
+  job or tells you what happened.
+- **Every Vim command works.** `cw`, `dd`, `:s/_test/_spec/`, macros, visual
+  block.
+- **Git built in.** Status at a glance, a changed-files view, stage, unstage
+  and restore, and `.gitignore` filtering.
+- **No dependencies.** Pure Lua. Language servers hear about renames, so they
+  can update imports.
+
+## See it in action
+
+<img src="demo/tour.gif" width="684" alt="direct.nvim demo: renaming, creating and deleting files by editing a listing, undoing on disk, opening files and folders, renaming with :s, copying a folder, and staging with Git">
 
 ## Try it in 30 seconds
 
@@ -86,11 +97,6 @@ Optional extras:
 - [mini.icons](https://github.com/nvim-mini/mini.nvim/blob/main/readmes/mini-icons.md)
   or [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons) for
   per-filetype icons.
-
-> [!NOTE]
-> This README follows the `master` branch. `g?`, `map_mouse_keys`, and the
-> `sort = 'natural'`, comparator and `is_hidden` options arrive in the next
-> release. To use them now, install from `master` (drop `version = '*'`).
 
 ## Quick start
 
@@ -334,8 +340,7 @@ overwriting. `:help direct.nvim-data` explains exactly what is guaranteed.
 
 ### Stability
 
-**direct.nvim is in beta.** Feedback is very welcome: please share what worked
-and what didn't in the
+Feedback is very welcome: please share what worked and what didn't in the
 [feedback issue](https://github.com/987poiuytrewq/direct.nvim/issues/159).
 
 Every change runs through CI on Linux, macOS and Windows, against the minimum

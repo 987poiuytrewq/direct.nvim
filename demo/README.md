@@ -50,6 +50,8 @@ Searches type only enough of a name to match one line.
   tour at a "Press ENTER" prompt.
 - `demo.sh` creates the project, downloads the plugins, runs the tour, and
   checks the project ends up as expected.
+- `social-preview.svg` is the template for the repository's social preview
+  and the README banner.
 
 ## Usage
 
@@ -80,6 +82,26 @@ recording, about a minute. Use a terminal font with Nerd Font icons.
 The first run downloads the plugins, at pinned versions, into `demo/.plugins/`
 (ignored by Git). Set `PLUGIN_DIR` to keep them somewhere else. Without them,
 the demo uses Neovim's default colour scheme and a plain status line.
+
+## Social preview
+
+`make social-preview` renders `social-preview.svg` with ImageMagick 7, with
+one frame of `tour.gif` (`PREVIEW_FRAME`, the `:%s/_test/_spec/` rename) in
+its window. It writes:
+
+- `social-preview.png`, the 1280×640 image GitHub shows when the repository is
+  linked, under GitHub's 1 MB limit.
+- `readme-banner.png`, the README's banner: the same card at twice the size,
+  cropped to 32 pixels around its content and shown at half size.
+
+Edit the SVG to change the text, colours or layout. It uses the demo's font,
+`CommitMono Nerd Font`, which must be installed. After re-recording the tour,
+check that frame `PREVIEW_FRAME` still shows the rename, and run
+`make social-preview` again.
+
+GitHub doesn't read the image from the repository: after regenerating it,
+upload it in **Settings → General → Social preview → Edit → Upload an
+image…**.
 
 Recordings go to `demo/casts/` (also ignored); set `CAST_DIR` to change that.
 The project and the demo's data directory are temporary and removed after each

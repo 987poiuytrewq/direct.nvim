@@ -59,6 +59,8 @@ the demo tour and real-process end-to-end scenarios.
    a changelog entry.
    Release PRs may edit a released section and should use the `release` label
    to skip the CI check that protects published release notes.
+   Remove features that the release ships from the "arrives in the next
+   release" note under Installation in the README.
 2. Merge the release PR, then create and push an annotated `vX.Y.Z` tag on the
    resulting `master` commit.
 3. Publish a GitHub release for that tag using the matching changelog section.

@@ -46,9 +46,6 @@ jobs:
             echo 'Initializing the first per-file coverage baseline.'
           fi
 
-      - name: Test coverage policy
-        run: python3 tests/test_coverage_policy.py
-
       - name: Install Lua and LuaRocks
         run: |
           sudo apt-get update

@@ -1,4 +1,5 @@
-package.path = "./lua/?.lua;./lua/?/init.lua;./tests/?.lua;" .. package.path
+-- scripts/coverage holds the policy reporter, luacov.reporter.coverage_policy_reporter.
+package.path = "./lua/?.lua;./lua/?/init.lua;./scripts/coverage/?.lua;" .. package.path
 include = {
   "lua/direct/",
   "plugin/",

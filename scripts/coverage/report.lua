@@ -1,12 +1,12 @@
 -- Generate and enforce the project's Markdown coverage policy report.
 local this_file = debug.getinfo(1, 'S').source:gsub('^@', '')
 local this_abs = vim.fn.fnamemodify(this_file, ':p')
-local tests_dir = vim.fs.dirname(this_abs)
-local root = vim.fs.dirname(tests_dir)
+local coverage_dir = vim.fs.dirname(this_abs)
+local root = vim.fs.dirname(vim.fs.dirname(coverage_dir))
 local rocks_lua = vim.fs.joinpath(root, '.rocks', 'share', 'lua', '5.1')
 
 package.path = table.concat({
-  vim.fs.joinpath(tests_dir, '?.lua'),
+  vim.fs.joinpath(coverage_dir, '?.lua'),
   vim.fs.joinpath(root, 'lua', '?.lua'),
   vim.fs.joinpath(root, 'lua', '?', 'init.lua'),
   vim.fs.joinpath(root, '?.lua'),

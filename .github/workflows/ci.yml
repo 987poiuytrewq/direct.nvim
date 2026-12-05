@@ -84,17 +84,26 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           git fetch --depth=1 origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
-          if git cat-file -e "origin/${GITHUB_BASE_REF}:scripts/coverage-baseline.json" 2>/dev/null; then
+          # The baseline moved from scripts/coverage-baseline.json; read either
+          # path from the base branch until no base branch has the old one.
+          base_baseline=
+          for path in scripts/coverage/baseline.json scripts/coverage-baseline.json; do
+            if git cat-file -e "origin/${GITHUB_BASE_REF}:${path}" 2>/dev/null; then
+              base_baseline=$path
+              break
+            fi
+          done
+          if [ -n "$base_baseline" ]; then
             mkdir -p .cache
-            git show "origin/${GITHUB_BASE_REF}:scripts/coverage-baseline.json" > .cache/coverage-baseline-base.json
-            nvim --headless -l tests/coverage_baseline_check.lua \
-              .cache/coverage-baseline-base.json scripts/coverage-baseline.json
+            git show "origin/${GITHUB_BASE_REF}:${base_baseline}" > .cache/coverage-baseline-base.json
+            nvim --headless -l scripts/coverage/baseline_check.lua \
+              .cache/coverage-baseline-base.json scripts/coverage/baseline.json
           else
             echo 'Initializing the first per-file coverage baseline.'
           fi
 
       - name: Test LuaCov reporter policy
-        run: nvim --headless -l tests/run.lua coverage_policy_spec
+        run: nvim --headless -l tests/run.lua coverage/policy_spec
 
       - name: Run CI
         run: make ci

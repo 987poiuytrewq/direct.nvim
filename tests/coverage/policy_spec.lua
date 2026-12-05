@@ -1,6 +1,6 @@
 local H = require('tests.support.harness')
 
-local function policy_module() return dofile(vim.fs.joinpath(vim.fn.getcwd(), 'tests/coverage_policy.lua')) end
+local function policy_module() return dofile(vim.fs.joinpath(vim.fn.getcwd(), 'scripts/coverage/policy.lua')) end
 
 H.describe('LuaCov coverage policy report', function()
   H.it('normalizes absolute and Windows paths relative to the repository', function()

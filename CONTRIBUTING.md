@@ -41,6 +41,13 @@ The real-process end-to-end check also requires Python 3.9 or later:
 make e2e                 # override Python with PYTHON=python if needed
 ```
 
+`tests/` holds only the suite: `*_spec.lua` files in a folder named after the
+area they test, the `run.lua` runner, helpers in `tests/support/`, fixtures in
+`tests/fixtures/`, the real-process checks in `tests/e2e/`, and the startup
+smoke check `live_startup.sh`. Tooling that is not a test lives in `scripts/`:
+the Neovim version check, and the coverage pipeline and its baseline in
+`scripts/coverage/`.
+
 For coverage, `make coverage` fetches
 [LuaCov](https://github.com/lunarmodules/luacov) with Git into the ignored
 `.rocks/` directory, then runs the suite with it:

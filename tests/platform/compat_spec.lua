@@ -1,4 +1,4 @@
--- platform_compat_spec.lua -- native and configured path separator behavior.
+-- platform/compat_spec.lua -- native and configured path separator behavior.
 
 local H = require('tests.support.harness')
 local buffer = require('direct.buffer.buffer')

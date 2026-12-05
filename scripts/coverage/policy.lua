@@ -87,7 +87,8 @@ end
 local function repository_root()
   local source = debug.getinfo(1, 'S').source:gsub('^@', '')
   local absolute = vim.fn.fnamemodify(source, ':p')
-  return vim.fs.dirname(vim.fs.dirname(absolute))
+  -- This file is scripts/coverage/policy.lua.
+  return vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(absolute)))
 end
 
 local function is_policy_path(path)
@@ -199,7 +200,7 @@ function PolicyReporter:new(config)
   if not instance then return nil, err end
 
   local root = repository_root()
-  local policy, policy_err = read_policy(vim.fs.joinpath(root, 'scripts/coverage-baseline.json'))
+  local policy, policy_err = read_policy(vim.fs.joinpath(root, 'scripts/coverage/baseline.json'))
   if not policy then
     ReporterBase.close(instance)
     return nil, 'cannot read coverage baseline: ' .. tostring(policy_err)

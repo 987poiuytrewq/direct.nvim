@@ -52,9 +52,9 @@ make coverage-summary  # prints the Markdown summary
 ```
 
 On pull requests and pushes to `master`, CI runs the suite with coverage on
-Linux, macOS and Windows against Neovim 0.11.7, rejects coverage below the
-floor, checks the full Lua tree with Luacheck, StyLua and LuaLS, tests latest
-stable Neovim on all three platforms and nightly Neovim on Linux, and checks
+Linux against Neovim 0.11.7 and on Linux, macOS and Windows against latest
+stable Neovim, rejects coverage below the floor, checks the full Lua tree with
+Luacheck, StyLua and LuaLS, tests nightly Neovim on Linux, and checks
 the demo tour and real-process end-to-end scenarios.
 
 `make ci` runs linting, coverage, startup checks, and end-to-end tests locally.

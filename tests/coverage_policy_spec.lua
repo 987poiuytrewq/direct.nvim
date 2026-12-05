@@ -160,4 +160,24 @@ H.describe('LuaCov coverage policy report', function()
     H.assert_true(errors[3]:find('platform profile', 1, true) ~= nil)
     H.assert_true(errors[4]:find('total floor decreased', 1, true) ~= nil)
   end)
+
+  H.it('allows retiring a platform profile only while its OS keeps another', function()
+    local check = policy_module().check_baseline_transition
+    local function baseline(platforms)
+      local profiles = {}
+      for _, platform in ipairs(platforms) do
+        profiles[platform] = { total_floor = 87.5 }
+      end
+      return { file_floor = 90, source_roots = { 'lua/direct' }, platforms = profiles }
+    end
+    local previous = baseline({ 'Linux', 'macOS', 'macOS-stable', 'Windows', 'Windows-stable' })
+
+    H.assert_eq(#check(previous, baseline({ 'Linux', 'macOS-stable', 'Windows-stable' })), 0)
+
+    local errors = check(previous, baseline({ 'Linux', 'Windows', 'Windows-stable' }))
+    H.assert_eq(errors, {
+      'coverage baseline removed platform profile "macOS", the last profile for "macOS"',
+      'coverage baseline removed platform profile "macOS-stable", the last profile for "macOS"',
+    })
+  end)
 end)

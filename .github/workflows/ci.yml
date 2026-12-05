@@ -11,6 +11,15 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same pull request or branch makes the older run moot.
+# Cancelling it frees its runners: macOS jobs are limited to a handful at a
+# time per account, so superseded runs otherwise leave new macOS jobs queued
+# until they are cancelled. Runs on master are never cancelled, so every
+# merged commit is tested.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
 jobs:
   lint:
     name: Lint and type-check Lua
@@ -50,16 +59,15 @@ jobs:
         run: make lint
 
   test:
-    name: Test minimum Neovim on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    # The minimum version runs on Linux only; the stable job covers all three
+    # platforms. This keeps macOS jobs, which an account can run only a few of
+    # at a time, to one per run.
+    name: Test minimum Neovim on ubuntu-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
       run:
         shell: bash
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
 
     steps:
       - name: Check out the repository
@@ -72,16 +80,8 @@ jobs:
           neovim: true
           version: v0.11.7
 
-      - name: Install GNU Make on Windows
-        if: runner.os == 'Windows'
-        uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2
-        with:
-          msystem: MSYS
-          install: make
-          path-type: inherit
-
       - name: Check coverage baseline only improves
-        if: github.event_name == 'pull_request' && runner.os == 'Linux'
+        if: github.event_name == 'pull_request'
         run: |
           git fetch --depth=1 origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
           if git cat-file -e "origin/${GITHUB_BASE_REF}:scripts/coverage-baseline.json" 2>/dev/null; then

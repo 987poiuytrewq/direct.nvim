@@ -32,18 +32,18 @@ test: check-nvim
 	$(NVIM) --headless -l tests/run.lua
 
 lint:
-	$(LUACHECK) --no-color lua/direct plugin ftplugin tests
-	stylua --check lua/direct plugin ftplugin tests
+	$(LUACHECK) --no-color lua/direct plugin ftplugin tests scripts
+	stylua --check lua/direct plugin ftplugin tests scripts
 	@mkdir -p '$(LUALS_LOGPATH)'
 	$(LUALS) --check=lua/direct --configpath='$(CURDIR)/.luarc.json' --checklevel=Error --logpath='$(LUALS_LOGPATH)'
 
 coverage-deps:
-	bash tests/install_coverage_deps.sh
+	bash scripts/coverage/install_deps.sh
 
 coverage: check-nvim coverage-deps
 	@mkdir -p coverage
 	@rm -f coverage/luacov.stats.out coverage/summary.md
-	NVIM='$(NVIM)' bash tests/run_coverage.sh
+	NVIM='$(NVIM)' bash scripts/coverage/run.sh
 
 coverage-check:
 	@test -s coverage/summary.md || { echo 'Run make coverage before make coverage-check' >&2; exit 1; }
@@ -104,4 +104,4 @@ social-preview:
 
 check-nvim:
 	@command -v $(NVIM) >/dev/null 2>&1 || { echo 'Neovim >= 0.11.7 is required (set NVIM=/path/to/nvim if needed)' >&2; exit 1; }
-	@$(NVIM) --headless -u NONE -l tests/check_nvim.lua
+	@$(NVIM) --headless -u NONE -l scripts/check_nvim.lua

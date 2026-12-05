@@ -1,6 +1,6 @@
 local this_file = debug.getinfo(1, 'S').source:gsub('^@', '')
-local tests_dir = vim.fs.dirname(vim.fn.fnamemodify(this_file, ':p'))
-local policy = dofile(vim.fs.joinpath(tests_dir, 'coverage_policy.lua'))
+local coverage_dir = vim.fs.dirname(vim.fn.fnamemodify(this_file, ':p'))
+local policy = dofile(vim.fs.joinpath(coverage_dir, 'policy.lua'))
 
 local function read_json(path)
   local file, err = io.open(path, 'rb')
